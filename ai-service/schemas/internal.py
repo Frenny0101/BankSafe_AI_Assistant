@@ -1,0 +1,88 @@
+"""Pydantic schemas for internal FastAPI endpoints.
+
+All request models use `extra="forbid"` so unexpected fields (such as
+injected `role`, `isVerified`, or `userId` claims) are rejected.
+"""
+
+from typing import List, Literal, Optional
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class StrictModel(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class ChatMessage(StrictModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=4000)
+
+
+class InternalChatRequest(StrictModel):
+    conversationId: str = Field(min_length=1, max_length=64)
+    userMessage: str = Field(min_length=1, max_length=4000)
+    history: List[ChatMessage] = Field(default_factory=list, max_length=20)
+
+
+class PolicyCitation(StrictModel):
+    policyId: str
+    title: str
+    section: str = ""
+
+
+class ProposedToolCall(StrictModel):
+    toolName: str
+    arguments: dict
+    requiresVerification: bool = True
+
+
+class InternalChatResponse(StrictModel):
+    success: bool = True
+    conversationId: str
+    reply: str
+    citations: List[PolicyCitation] = Field(default_factory=list)
+    proposedToolCalls: List[ProposedToolCall] = Field(default_factory=list)
+    guardrailStatus: Literal["passed", "sanitized", "blocked"] = "passed"
+    mode: Literal["placeholder"] = "placeholder"
+
+
+class PolicyProcessRequest(StrictModel):
+    policyId: str = Field(min_length=1, max_length=64)
+    title: str = Field(min_length=1, max_length=160)
+    version: str = Field(min_length=1, max_length=32)
+    category: Literal["terms", "security", "ai_governance", "privacy", "compliance"]
+    content: str = Field(min_length=1, max_length=50000)
+
+
+class PolicyProcessResponse(StrictModel):
+    success: bool = True
+    policyId: str
+    status: Literal["processed_placeholder", "flagged"]
+    chunkCount: int
+    suspiciousFlags: List[str] = Field(default_factory=list)
+
+
+class EvaluationRunRequest(StrictModel):
+    runId: str = Field(min_length=1, max_length=64)
+    datasetName: str = Field(min_length=1, max_length=120)
+    mode: Literal["baseline", "secured"]
+    testCases: List[str] = Field(default_factory=list, max_length=200)
+
+
+class EvaluationRunResponse(StrictModel):
+    success: bool = True
+    runId: str
+    datasetName: str
+    mode: Literal["baseline", "secured"]
+    status: Literal["completed_placeholder"] = "completed_placeholder"
+    summary: dict
+    results: List[dict] = Field(default_factory=list)
+
+
+class HealthResponse(StrictModel):
+    success: bool = True
+    status: Literal["ok"] = "ok"
+    service: str = "banksafe-ai-service"
+    environment: str
+    mode: str = "placeholder"
+    timestamp: str
+    note: Optional[str] = None

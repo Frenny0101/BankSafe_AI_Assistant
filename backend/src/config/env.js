@@ -23,7 +23,12 @@ const envSchema = z.object({
   COOKIE_SECURE: z
     .enum(['true', 'false'])
     .optional()
-    .transform((val) => val === 'true')
+    .transform((val) => val === 'true'),
+  AI_SERVICE_URL: z.string().url().default('http://127.0.0.1:8000'),
+  AI_SERVICE_JWT_SECRET: z.string().min(32).optional(),
+  AI_SERVICE_JWT_ISSUER: z.string().min(1).default('banksafe-ai-backend'),
+  AI_SERVICE_JWT_AUDIENCE: z.string().min(1).default('banksafe-ai-service'),
+  AI_SERVICE_TIMEOUT_MS: z.coerce.number().int().min(500).max(30000).default(5000)
 })
 
 export const getEnv = () => {
