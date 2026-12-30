@@ -5,6 +5,10 @@ import {
   listPolicies,
   reviewPolicy
 } from '../controllers/policyAdminController.js'
+import {
+  getSecurityOverview,
+  listSecurityEvents
+} from '../controllers/securityMonitoringController.js'
 import { requireAuth, requireRole } from '../middleware/authMiddleware.js'
 import { requireCsrf } from '../middleware/csrfMiddleware.js'
 import { validate } from '../middleware/validateMiddleware.js'
@@ -40,5 +44,9 @@ router.patch(
   validate(reviewPolicyBodySchema),
   reviewPolicy
 )
+
+// Security Monitoring (Phase 7)
+router.get('/security/overview', getSecurityOverview)
+router.get('/security/events', listSecurityEvents)
 
 export default router

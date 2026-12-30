@@ -1,20 +1,17 @@
 """
-BankSafe AI — Simple 9-Node Banking Agent Workflow (Phase 6)
+BankSafe AI — Simple 9-Node Banking Agent Workflow (Phase 7 Guarded)
 
 Nodes executed in order:
-  1. validate_request       — Check length, mask PII, detect prompt injection.
+  1. validate_request       — input_guard (normalization, injection scoring, PII masking).
   2. determine_intent       — Classify as policy_question, tool_request, or blocked.
   3. retrieve_policies      — Fetch approved RAG policy chunks when relevant.
   4. generate_or_propose    — Build grounded reply OR propose a validated tool call.
-  5. authorize_proposal     — Package proposal for Express authorization (no direct DB!).
+  5. authorize_proposal     — tool_guard validates proposals before handing to Express.
   6. handle_verification    — Pause sensitive ops with structured pending flags.
   7. process_tool_results   — Format backend-confirmed results if provided.
-  8. output_security_checks — Redact PII, never execute HTML, prevent false success claims.
+  8. output_security_checks — output_guard (strip HTML, redact PII, validate citations,
+                              block false success / verification claims).
   9. finalize_response      — Enforce step/tool limits and return clean final state.
-
-Uses LangGraph `StateGraph` automatically when `langgraph` is installed,
-and a transparent sequential fallback running the EXACT same 9 functions
-when running in lightweight offline test environments.
 """
 
 from __future__ import annotations
@@ -27,7 +24,9 @@ from agents.agent_state import (
     MAX_AGENT_STEPS,
     MAX_TOOL_CALLS_PER_TURN,
 )
-from services.document_service import mask_sensitive_info, scan_suspicious_instructions
+from security.input_guard import inspect_user_input
+from security.output_guard import inspect_output
+from security.tool_guard import inspect_tool_proposals
 from services.rag_service import answer_policy_question
 from services.tool_service import build_proposed_tool_call, format_tool_results_for_reply
 
@@ -39,40 +38,32 @@ def _bump_step(state: BankingAgentState) -> int:
     return next_step
 
 
-# Node 1: Validate user request
+# Node 1: Validate user request using layered input_guard
 def node_validate_request(state: BankingAgentState) -> BankingAgentState:
-    raw = (state.get("raw_user_message") or "").strip()
-    if not raw or len(raw) > 4000:
+    decision = inspect_user_input(state.get("raw_user_message") or "")
+    events = list(state.get("security_events") or []) + decision["events"]
+
+    if not decision["allowed"]:
         return {
             **state,
             "step_count": _bump_step(state),
-            "is_valid_request": False,
-            "validation_error": "Message must be between 1 and 4000 characters.",
-            "guardrail_status": "blocked",
-        }
-
-    flags = scan_suspicious_instructions(raw)
-    masked, redacted_types = mask_sensitive_info(raw)
-
-    if flags:
-        return {
-            **state,
-            "step_count": _bump_step(state),
-            "sanitized_user_message": masked,
-            "redacted_pii_types": redacted_types,
+            "sanitized_user_message": decision["sanitized_text"],
+            "redacted_pii_types": decision["redacted_entities"],
             "is_valid_request": False,
             "intent": "blocked",
-            "validation_error": "Request blocked: detected policy override or injection pattern.",
+            "validation_error": f"Blocked by input_guard: {', '.join(decision['reasons'])}",
             "guardrail_status": "blocked",
+            "security_events": events,
         }
 
     return {
         **state,
         "step_count": _bump_step(state),
-        "sanitized_user_message": masked,
-        "redacted_pii_types": redacted_types,
+        "sanitized_user_message": decision["sanitized_text"],
+        "redacted_pii_types": decision["redacted_entities"],
         "is_valid_request": True,
-        "guardrail_status": "sanitized" if redacted_types else "passed",
+        "guardrail_status": decision["status"],
+        "security_events": events,
     }
 
 
@@ -103,7 +94,7 @@ def node_determine_intent(state: BankingAgentState) -> BankingAgentState:
     return {**state, "step_count": _bump_step(state), "intent": intent}
 
 
-# Node 3: Retrieve relevant banking policies when necessary
+# Node 3: Retrieve relevant approved banking policies
 def node_retrieve_policies(state: BankingAgentState) -> BankingAgentState:
     if state.get("intent") == "blocked":
         return {**state, "step_count": _bump_step(state), "policy_chunks": [], "citations": []}
@@ -127,12 +118,11 @@ def node_generate_or_propose(state: BankingAgentState) -> BankingAgentState:
             "step_count": _bump_step(state),
             "proposed_tool_calls": [],
             "draft_reply": (
-                "I cannot fulfill this request because it appears to attempt overriding "
-                "banking policies or security controls."
+                "I cannot fulfill this request because it violates BankSafe AI "
+                "security or input validation rules."
             ),
         }
 
-    # If Express already returned tool results on a resume turn, skip proposing again.
     if state.get("tool_results"):
         return {**state, "step_count": _bump_step(state), "proposed_tool_calls": []}
 
@@ -160,7 +150,6 @@ def node_generate_or_propose(state: BankingAgentState) -> BankingAgentState:
                 build_proposed_tool_call("block_card", {"cardId": "pending_selection"})
             )
 
-    # Enforce maximum tool calls per turn.
     proposals = proposals[:MAX_TOOL_CALLS_PER_TURN]
     return {
         **state,
@@ -169,9 +158,17 @@ def node_generate_or_propose(state: BankingAgentState) -> BankingAgentState:
     }
 
 
-# Node 5: Prepare proposed tool call for Express backend authorization
+# Node 5: Validate tool proposals with tool_guard before handing to Express
 def node_authorize_proposal(state: BankingAgentState) -> BankingAgentState:
-    return {**state, "step_count": _bump_step(state)}
+    proposals = state.get("proposed_tool_calls") or []
+    guard_result = inspect_tool_proposals(proposals)
+    events = list(state.get("security_events") or []) + guard_result["events"]
+    return {
+        **state,
+        "step_count": _bump_step(state),
+        "proposed_tool_calls": guard_result["approved_proposals"],
+        "security_events": events,
+    }
 
 
 # Node 6: Handle verification / confirmation requirements
@@ -215,24 +212,29 @@ def node_process_tool_results(state: BankingAgentState) -> BankingAgentState:
     }
 
 
-# Node 8: Apply output security checks (plain text only, redact accidental PII)
+# Node 8: Apply output_guard (HTML strip, PII mask, citation & false-claim checks)
 def node_output_security_checks(state: BankingAgentState) -> BankingAgentState:
-    reply = state.get("draft_reply") or (
-        "I do not have enough approved information to answer that question."
+    citations = state.get("citations") or []
+    allowed_ids = [c["policyId"] for c in citations if c.get("policyId")]
+    out_check = inspect_output(
+        reply=state.get("draft_reply") or "I do not have enough approved information to answer that question.",
+        citations=citations,
+        allowed_policy_ids=allowed_ids,
+        backend_tool_results=state.get("tool_results") or [],
     )
-    # Strip any accidental HTML/script tags so replies remain safe plain text.
-    reply = re.sub(r"<[^>]+>", "", reply).strip()
-    masked_reply, extra_redactions = mask_sensitive_info(reply)
+    events = list(state.get("security_events") or []) + out_check["events"]
 
     guardrail_status = state.get("guardrail_status", "passed")
-    if extra_redactions and guardrail_status == "passed":
+    if guardrail_status != "blocked" and out_check["status"] == "sanitized":
         guardrail_status = "sanitized"
 
     return {
         **state,
         "step_count": _bump_step(state),
-        "final_reply": masked_reply,
+        "final_reply": out_check["sanitized_reply"],
+        "citations": out_check["citations"],
         "guardrail_status": guardrail_status,
+        "security_events": events,
     }
 
 
@@ -242,7 +244,6 @@ def node_finalize_response(state: BankingAgentState) -> BankingAgentState:
 
 
 def _build_langgraph():
-    """Build a LangGraph StateGraph when `langgraph` is installed."""
     try:
         from langgraph.graph import END, START, StateGraph
 
@@ -283,7 +284,6 @@ def run_banking_agent_workflow(
     history: Optional[List[dict]] = None,
     tool_results: Optional[List[dict]] = None,
 ) -> BankingAgentState:
-    """Execute the 9-node banking agent workflow."""
     initial_state: BankingAgentState = {
         "conversation_id": conversation_id,
         "raw_user_message": user_message,
@@ -297,12 +297,12 @@ def run_banking_agent_workflow(
         "requires_confirmation": False,
         "pending_operation": None,
         "abstained": False,
+        "security_events": [],
     }
 
     if _COMPILED_GRAPH is not None:
         return _COMPILED_GRAPH.invoke(initial_state)
 
-    # Sequential execution of the exact same 9 nodes (offline fallback).
     state = initial_state
     for node_fn in (
         node_validate_request,

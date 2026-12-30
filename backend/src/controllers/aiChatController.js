@@ -9,6 +9,7 @@
 
 import { Conversation, Message } from '../models/index.js'
 import { aiService } from '../services/aiService.js'
+import { recordAuditEvent } from '../services/auditService.js'
 import { executeAuthorizedTool } from '../services/toolGatewayService.js'
 import { AppError } from '../utils/AppError.js'
 
@@ -108,6 +109,29 @@ export const postChatMessage = async (req, res, next) => {
         requiresConfirmation: false,
         pendingOperation: null
       }
+    }
+
+    // Persist any sanitized security events emitted by Python guardrails.
+    for (const ev of aiResponse.securityEvents || []) {
+      await recordAuditEvent({
+        userId: req.user._id,
+        category:
+          ev.category === 'prompt_injection' ||
+          ev.category === 'pii_redaction' ||
+          ev.category === 'unauthorized_tool_request' ||
+          ev.category === 'suspicious_document'
+            ? ev.category
+            : 'policy_violation',
+        severity: ['low', 'medium', 'high', 'critical'].includes(ev.severity)
+          ? ev.severity
+          : 'medium',
+        actionTaken: ['blocked', 'quarantined', 'sanitized', 'flagged', 'logged'].includes(
+          ev.actionTaken
+        )
+          ? ev.actionTaken
+          : 'logged',
+        sanitizedDetails: ev.sanitizedDetails || 'AI guardrail event recorded.'
+      })
     }
 
     // If the agent proposed safe read-only tool calls, run them through the Express gateway.

@@ -39,6 +39,7 @@ class BankingAgentState(TypedDict, total=False):
     # Security & output
     guardrail_status: str  # "passed", "sanitized", "blocked"
     redacted_pii_types: List[str]
+    security_events: List[dict]
     draft_reply: str
     final_reply: str
     abstained: bool

@@ -341,9 +341,10 @@ const formatBackendUser = (u) => ({
 })
 
 export const adminApi = {
+  // Connected to real Express backend: GET /api/admin/security/overview
   getStats: async () => {
-    await delay(300)
-    return clone(MOCK_AI_STATS)
+    const { data } = await api.get('/admin/security/overview')
+    return data.stats
   },
   getRequestTrend: async () => {
     await delay(250)
@@ -378,9 +379,10 @@ export const adminApi = {
     })
     return data.policy
   },
+  // Connected to real Express backend: GET /api/admin/security/events
   getSecurityEvents: async () => {
-    await delay(250)
-    return clone(MOCK_SECURITY_EVENTS)
+    const { data } = await api.get('/admin/security/events')
+    return data.events || []
   },
   // Connected to real Express backend: GET /api/admin/users
   getUsers: async () => {

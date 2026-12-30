@@ -37,6 +37,7 @@ def execute_agent_turn(
             "requiresConfirmation": final_state.get("requires_confirmation", False),
             "pendingOperation": final_state.get("pending_operation"),
             "contradictionWarnings": final_state.get("contradiction_warnings", []),
+            "securityEvents": final_state.get("security_events", []),
             "mode": "agent",
         }
     except Exception:

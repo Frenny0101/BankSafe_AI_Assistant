@@ -58,6 +58,7 @@ async def internal_chat(
         requiresConfirmation=result["requiresConfirmation"],
         pendingOperation=result["pendingOperation"],
         contradictionWarnings=result["contradictionWarnings"],
+        securityEvents=result.get("securityEvents", []),
         mode=result["mode"],
     )
 

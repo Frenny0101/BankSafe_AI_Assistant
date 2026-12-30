@@ -48,6 +48,7 @@ class InternalChatResponse(StrictModel):
     requiresConfirmation: bool = False
     pendingOperation: Optional[dict] = None
     contradictionWarnings: List[str] = Field(default_factory=list)
+    securityEvents: List[dict] = Field(default_factory=list)
     mode: Literal["agent", "rag", "placeholder"] = "agent"
 
 
