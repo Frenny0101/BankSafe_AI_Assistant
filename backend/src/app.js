@@ -15,7 +15,9 @@ import { generalLimiter } from './middleware/rateLimitMiddleware.js'
 import { preventNoSqlInjection } from './middleware/sanitizeMiddleware.js'
 import adminRoutes from './routes/adminRoutes.js'
 import authRoutes from './routes/authRoutes.js'
+import bankingRoutes from './routes/bankingRoutes.js'
 import healthRoutes from './routes/healthRoutes.js'
+import securityWorkflowRoutes from './routes/securityWorkflowRoutes.js'
 
 export const createApp = () => {
   const app = express()
@@ -39,7 +41,7 @@ export const createApp = () => {
       },
       credentials: true,
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowedHeaders: ['Content-Type', 'X-CSRF-Token']
+      allowedHeaders: ['Content-Type', 'X-CSRF-Token', 'Idempotency-Key']
     })
   )
 
@@ -57,6 +59,8 @@ export const createApp = () => {
   app.use('/api/health', healthRoutes)
   app.use('/api/auth', authRoutes)
   app.use('/api/admin', adminRoutes)
+  app.use('/api/banking', bankingRoutes)
+  app.use('/api/security', securityWorkflowRoutes)
 
   // 404 & centralized safe error handling
   app.use(notFoundHandler)

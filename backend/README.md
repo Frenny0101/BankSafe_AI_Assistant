@@ -75,6 +75,26 @@ npm test        # Vitest + Supertest (uses mongodb-memory-server)
 | GET | `/api/admin/users` | Admin | No | Paginated user listing |
 | PATCH | `/api/admin/users/:id` | Admin | Yes | Activate/deactivate or change role (logged) |
 
+## API Endpoints (Phase 3 — Banking & Security Workflows)
+
+| Method | Path | Auth | CSRF | Description |
+|--------|------|------|------|-------------|
+| GET | `/api/banking/accounts` | Yes | No | List owned accounts (masked numbers, integer paise) |
+| GET | `/api/banking/accounts/:id` | Yes | No | Owned account details |
+| GET | `/api/banking/accounts/:id/balance` | Yes | No | Owned account balance |
+| GET | `/api/banking/accounts/:id/transactions` | Yes | No | Owned account transaction history |
+| GET | `/api/banking/cards` | Yes | No | List masked cards (`lastFourDigits` only) |
+| POST | `/api/banking/cards/:id/block` | Yes | Yes | Block card (requires bound approval) |
+| PATCH | `/api/banking/cards/:id/limit` | Yes | Yes | Update card limit within bank policy (requires bound approval) |
+| POST | `/api/banking/transfers` | Yes | Yes | Atomic MongoDB transaction transfer (`Idempotency-Key` required) |
+| GET | `/api/banking/preferences` | Yes | No | Get customer notification & statement channel preferences |
+| PATCH | `/api/banking/preferences` | Yes | Yes | Update permitted preferences (mandatory alerts cannot be disabled) |
+| POST | `/api/banking/preferences/email-change` | Yes | Yes | Request email change (requires bound approval, simulated) |
+| GET | `/api/security/policies` | Yes | No | Read active versioned banking policy config |
+| POST | `/api/security/verification/sessions` | Yes | Yes | Start simulated verification session (short TTL) |
+| POST | `/api/security/verification/confirm` | Yes | Yes | Confirm simulated verification code |
+| POST | `/api/security/approvals` | Yes | Yes | Issue short-lived, single-use, argument-bound approval |
+
 ## Security Controls Implemented
 
 - **Passwords:** Argon2id hashing (`passwordHash` has `select: false` and stripped in `toJSON`).

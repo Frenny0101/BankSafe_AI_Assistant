@@ -20,7 +20,16 @@ const securityEventSchema = new mongoose.Schema(
         'csrf_failure',
         'suspicious_document',
         'role_change',
-        'account_status_change'
+        'account_status_change',
+        'policy_violation',
+        'verification_event',
+        'approval_event',
+        'transfer_completed',
+        'transfer_denied',
+        'card_blocked',
+        'card_limit_updated',
+        'preference_updated',
+        'email_change_requested'
       ],
       required: true
     },

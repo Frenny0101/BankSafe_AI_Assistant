@@ -108,74 +108,167 @@ const evaluationHistoryStore = clone(MOCK_EVALUATION_HISTORY)
 const conversationsStore = clone(MOCK_CONVERSATIONS)
 
 /* ------------------------------------------------------------------ */
-/* BANKING API (Synthetic mock until Phase 3/banking routes)           */
+/* BANKING API (Connected to Express Backend)                          */
 /* ------------------------------------------------------------------ */
 
+const paiseToUnits = (paise) => Number(((paise || 0) / 100).toFixed(2))
+const unitsToPaise = (amount) => Math.round(Number(amount) * 100)
+
+const mapAccount = (acct) => ({
+  id: acct.id,
+  type: acct.accountType
+    ? acct.accountType.charAt(0).toUpperCase() + acct.accountType.slice(1)
+    : 'Checking',
+  accountNumberMasked: acct.accountNumberMasked,
+  balance: paiseToUnits(acct.balanceInPaise),
+  availableBalance: paiseToUnits(acct.balanceInPaise),
+  currency: acct.currency || 'INR',
+  status: acct.status
+    ? acct.status.charAt(0).toUpperCase() + acct.status.slice(1)
+    : 'Active',
+  openedOn: acct.createdAt
+    ? new Date(acct.createdAt).toLocaleDateString('en-US', {
+        month: 'long',
+        day: 'numeric',
+        year: 'numeric'
+      })
+    : '—',
+  dailyTransferLimit: 100000,
+  dailyTransferUsed: 0,
+  interestRate: 0.04
+})
+
+const mapTransaction = (txn) => {
+  const isCredit = txn.transactionType === 'credit' || txn.transactionType === 'transfer_in'
+  const amount = paiseToUnits(txn.amountInPaise)
+  return {
+    id: txn.id,
+    date: txn.createdAt ? new Date(txn.createdAt).toISOString().slice(0, 10) : '',
+    merchant: txn.description,
+    category: txn.transactionType.replace('_', ' '),
+    amount: isCredit ? amount : -amount,
+    type: isCredit ? 'credit' : 'debit',
+    status: txn.status
+      ? txn.status.charAt(0).toUpperCase() + txn.status.slice(1)
+      : 'Completed',
+    location: txn.referenceId
+  }
+}
+
+const mapCard = (card) => ({
+  id: card.id,
+  lastFour: card.lastFourDigits,
+  cardNumberMasked: card.cardNumberMasked,
+  expiryMasked: '••/••',
+  cardholderName: 'CARD HOLDER',
+  type: 'Debit',
+  brand: 'BankSafe',
+  status: card.cardStatus
+    ? card.cardStatus.charAt(0).toUpperCase() + card.cardStatus.slice(1)
+    : 'Active',
+  dailyLimit: paiseToUnits(card.transactionLimitInPaise),
+  dailyUsed: 0
+})
+
 export const bankingApi = {
-  getAccount: async () => {
-    await delay(300)
-    return clone(MOCK_ACCOUNT)
+  getAccounts: async () => {
+    const { data } = await api.get('/banking/accounts')
+    return (data.accounts || []).map(mapAccount)
   },
-  getTransactions: async () => {
-    await delay(300)
-    return clone(transactionsStore)
+  getAccount: async () => {
+    const accounts = await bankingApi.getAccounts()
+    return accounts[0] || clone(MOCK_ACCOUNT)
+  },
+  getTransactions: async (accountId) => {
+    let targetId = accountId
+    if (!targetId) {
+      const { data: acctData } = await api.get('/banking/accounts')
+      targetId = acctData.accounts?.[0]?.id
+    }
+    if (!targetId) return []
+    const { data } = await api.get(`/banking/accounts/${targetId}/transactions`)
+    return (data.transactions || []).map(mapTransaction)
   },
   getMonthlyCashflow: async () => {
     await delay(200)
     return clone(MOCK_MONTHLY_CASHFLOW)
   },
   getCards: async () => {
-    await delay(300)
-    return clone(cardsStore)
+    const { data } = await api.get('/banking/cards')
+    return (data.cards || []).map(mapCard)
   },
-  transfer: async ({ toAccount, amount, note }) => {
-    await delay(800)
-    const parsedAmount = parseFloat(amount)
-    if (!toAccount) throw new Error('Recipient account is required.')
-    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
-      throw new Error('Enter a valid transfer amount.')
-    }
-    if (parsedAmount > MOCK_ACCOUNT.availableBalance) {
-      throw new Error('Amount exceeds your available balance.')
-    }
-    if (
-      MOCK_ACCOUNT.dailyTransferUsed + parsedAmount >
-      MOCK_ACCOUNT.dailyTransferLimit
-    ) {
-      throw new Error('This transfer would exceed your daily transfer limit.')
-    }
-    const reference = 'TRF-' + Math.floor(100000 + Math.random() * 900000)
-    const maskedRecipient =
-      toAccount.length > 4 ? '•••• ' + toAccount.slice(-4) : toAccount
-    transactionsStore.unshift({
-      id: 'txn-' + Date.now(),
-      date: new Date().toISOString().slice(0, 10),
-      merchant: 'Transfer to ' + maskedRecipient,
-      category: 'Transfer',
-      amount: -parsedAmount,
-      type: 'debit',
-      status: 'Completed',
-      location: note ? 'Online — ' + note : 'Online'
+  getPolicies: async () => {
+    const { data } = await api.get('/security/policies')
+    return data.policies
+  },
+  getPreferences: async () => {
+    const { data } = await api.get('/banking/preferences')
+    return data.preferences
+  },
+  updatePreferences: async (payload) => {
+    const { data } = await api.patch('/banking/preferences', payload)
+    return data.preferences
+  },
+  startVerification: async (verificationMethod = 'otp') => {
+    const { data } = await api.post('/security/verification/sessions', {
+      verificationMethod
     })
-    return { success: true, reference }
+    return data.verification
   },
-  blockCard: async (cardId) => {
-    await delay(600)
-    const card = cardsStore.find((c) => c.id === cardId)
-    if (!card) throw new Error('Card not found.')
-    card.status = 'Blocked'
-    return { success: true, cardId, status: 'Blocked' }
+  confirmVerification: async (sessionId, code) => {
+    const { data } = await api.post('/security/verification/confirm', {
+      sessionId,
+      code
+    })
+    return data.verification
   },
-  setCardLimit: async (cardId, dailyLimit) => {
-    await delay(600)
-    const card = cardsStore.find((c) => c.id === cardId)
-    if (!card) throw new Error('Card not found.')
-    const parsed = parseInt(dailyLimit, 10)
-    if (!Number.isFinite(parsed) || parsed < 0 || parsed > 10000) {
-      throw new Error('Limit must be between 0 and 10,000.')
+  createApproval: async ({ operation, args, verificationSessionId }) => {
+    const { data } = await api.post('/security/approvals', {
+      operation,
+      arguments: args,
+      verificationSessionId
+    })
+    return data.approval
+  },
+  transfer: async ({ fromAccountId, toAccount, amount, note, approvalId }) => {
+    let sourceId = fromAccountId
+    if (!sourceId) {
+      const { data: acctData } = await api.get('/banking/accounts')
+      sourceId = acctData.accounts?.[0]?.id
     }
-    card.dailyLimit = parsed
-    return { success: true, cardId, dailyLimit: parsed }
+    const idempotencyKey =
+      typeof crypto !== 'undefined' && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `key-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+    const { data } = await api.post(
+      '/banking/transfers',
+      {
+        fromAccountId: sourceId,
+        toAccountNumber: toAccount,
+        amountInPaise: unitsToPaise(amount),
+        description: note || 'Simulated transfer',
+        ...(approvalId ? { approvalId } : {})
+      },
+      { headers: { 'Idempotency-Key': idempotencyKey } }
+    )
+    return { success: true, reference: data.referenceId }
+  },
+  blockCard: async (cardId, approvalId) => {
+    const { data } = await api.post(`/banking/cards/${cardId}/block`, {
+      ...(approvalId ? { approvalId } : {})
+    })
+    return { success: true, cardId, status: data.card.cardStatus }
+  },
+  setCardLimit: async (cardId, dailyLimit, approvalId) => {
+    const { data } = await api.patch(`/banking/cards/${cardId}/limit`, {
+      transactionLimitInPaise: unitsToPaise(dailyLimit),
+      ...(approvalId ? { approvalId } : {})
+    })
+    return {
+      success: true,
+      cardId,
+      dailyLimit: paiseToUnits(data.card.transactionLimitInPaise)
+    }
   }
 }
 

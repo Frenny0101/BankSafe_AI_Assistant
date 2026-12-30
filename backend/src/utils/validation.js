@@ -71,3 +71,102 @@ export const listUsersQuerySchema = z
     page: z.coerce.number().int().min(1).default(1)
   })
   .strict()
+
+/* -------------------- Phase 3 Banking Schemas --------------------- */
+
+export const accountIdParamsSchema = z
+  .object({
+    id: objectIdSchema
+  })
+  .strict()
+
+export const cardIdParamsSchema = z
+  .object({
+    id: objectIdSchema
+  })
+  .strict()
+
+export const positivePaiseSchema = z
+  .number()
+  .int('Amount must be an integer in paise.')
+  .positive('Amount must be greater than zero.')
+  .refine((val) => Number.isSafeInteger(val), 'Amount exceeds safe integer range.')
+
+export const transferBodySchema = z
+  .object({
+    fromAccountId: objectIdSchema,
+    toAccountNumber: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(/^[A-Z0-9]{8,20}$/, 'Invalid destination account number format.'),
+    amountInPaise: positivePaiseSchema,
+    description: z
+      .string()
+      .trim()
+      .min(1, 'Description is required.')
+      .max(200, 'Description must be at most 200 characters.'),
+    approvalId: objectIdSchema.optional()
+  })
+  .strict()
+
+export const blockCardBodySchema = z
+  .object({
+    approvalId: objectIdSchema.optional()
+  })
+  .strict()
+
+export const updateCardLimitBodySchema = z
+  .object({
+    transactionLimitInPaise: positivePaiseSchema,
+    approvalId: objectIdSchema.optional()
+  })
+  .strict()
+
+export const updatePreferencesBodySchema = z
+  .object({
+    notifications: z
+      .object({
+        securityAlerts: z.boolean().optional(),
+        loginAlerts: z.boolean().optional(),
+        transactionAlerts: z.boolean().optional(),
+        marketingEmails: z.boolean().optional(),
+        monthlyDigest: z.boolean().optional()
+      })
+      .strict()
+      .optional(),
+    statementChannel: z.string().trim().min(1).max(40).optional()
+  })
+  .strict()
+  .refine(
+    (data) => data.notifications !== undefined || data.statementChannel !== undefined,
+    { message: 'Provide notifications or statementChannel to update.' }
+  )
+
+export const emailChangeBodySchema = z
+  .object({
+    newEmail: z.string().trim().toLowerCase().email('Valid email address required.').max(120),
+    approvalId: objectIdSchema.optional()
+  })
+  .strict()
+
+export const createVerificationBodySchema = z
+  .object({
+    verificationMethod: z.enum(['otp', 'password_reauth', 'totp']).default('otp')
+  })
+  .strict()
+
+export const completeVerificationBodySchema = z
+  .object({
+    sessionId: objectIdSchema,
+    code: z.string().trim().regex(/^\d{6}$/, 'Verification code must be 6 digits.')
+  })
+  .strict()
+
+export const createApprovalBodySchema = z
+  .object({
+    operation: z.enum(['transfer_funds', 'block_card', 'update_card_limit', 'update_email']),
+    arguments: z.record(z.unknown()),
+    verificationSessionId: objectIdSchema
+  })
+  .strict()
