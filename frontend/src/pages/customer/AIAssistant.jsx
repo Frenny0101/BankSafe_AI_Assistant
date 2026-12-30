@@ -1,338 +1,430 @@
 // =====================================================================
-// BankSafe AI — Customer AI Assistant Page
+// BankSafe AI — Customer AI Banking Assistant
 // ---------------------------------------------------------------------
-// ChatGPT-style interface, conversation history, suggested questions,
-// policy citations, tool operation status, verification-required messages,
-// secure operation confirmation interface, loading and error states.
+// ChatGPT-style interface with:
+//   • Conversation history sidebar (responsive drawer on mobile)
+//   • Suggested banking questions
+//   • Banking policy citations rendered safely as plain text
+//   • Tool operation status badges
+//   • Verification-required messages & secure confirmation interface
+//   • Loading and error states
+//
+// SECURITY NOTE:
+// Model-generated replies are ALWAYS rendered as plain React text nodes.
+// Never use dangerouslySetInnerHTML or execute model-generated HTML.
 // =====================================================================
 
-import { useState, useEffect } from 'react'
-import { useAuth } from '../../context/AuthContext'
+import { useEffect, useRef, useState } from 'react'
 import { aiApi } from '../../api'
-import { Card, Button, Input, Label, Badge, Alert, Modal, Spinner } from '../../components/ui'
+import { MOCK_SUGGESTED_QUESTIONS } from '../../mockData'
+import { Alert, Badge, Button, Input, Spinner } from '../../components/ui'
 import {
+  AlertCircle,
+  BookOpen,
+  CheckCircle2,
+  MessageSquare,
+  Plus,
   Send,
   Shield,
-  ShieldOff,
-  CheckCircle2,
-  AlertCircle,
-  MessageSquare,
-  X,
-  Loader2
+  ShieldAlert,
+  ShieldCheck,
+  X
 } from 'lucide-react'
 
-// Simple typing indicator component
 const TypingIndicator = () => (
-  <div className="flex items-center gap-1 px-3 py-2 text-slate-500">
-    <span className="typing-dot relative flex h-2 w-2 rounded-full bg-slate-400" />
-    <span className="typing-dot relative flex h-2 w-2 rounded-full bg-slate-400" />
-    <span className="typing-dot relative flex h-2 w-2 rounded-full bg-slate-400" />
+  <div className="flex items-center gap-1.5 px-1 py-1" aria-label="Assistant is typing">
+    <span className="typing-dot h-2 w-2 rounded-full bg-slate-400" />
+    <span className="typing-dot h-2 w-2 rounded-full bg-slate-400" />
+    <span className="typing-dot h-2 w-2 rounded-full bg-slate-400" />
   </div>
 )
 
+const toolStatusBadge = (status) => {
+  switch (status) {
+    case 'awaiting_verification':
+      return { variant: 'warning', label: 'Awaiting Verification', icon: ShieldAlert }
+    case 'blocked_by_guardrail':
+      return { variant: 'danger', label: 'Blocked by Guardrail', icon: ShieldAlert }
+    case 'executed':
+      return { variant: 'success', label: 'Operation Confirmed', icon: ShieldCheck }
+    default:
+      return null
+  }
+}
+
 export const AIAssistant = () => {
+  const [conversations, setConversations] = useState([])
+  const [activeConvId, setActiveConvId] = useState(null)
   const [messages, setMessages] = useState([])
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
-  const [conversations, setConversations] = useState([])
-  const [activeConversationId, setActiveConversationId] = useState(null)
-  const [toolStatus, setToolStatus] = useState(null)
-  const [verificationRequired, setVerificationRequired] = useState(false)
-  const [pendingOperation, setPendingOperation] = useState(null)
-  const [verificationCode, setVerificationCode] = useState('')
-  const [showNewChat, setShowNewChat] = useState(false)
-  const [sidebarOpen, setSidebarOpen] = useState(false)
   const [error, setError] = useState('')
+  const [sidebarOpen, setSidebarOpen] = useState(false)
 
-  // Load conversation history on mount
+  // Pending sensitive operation requiring explicit verification
+  const [pendingOp, setPendingOp] = useState(null)
+  const [verificationCode, setVerificationCode] = useState('')
+  const [confirming, setConfirming] = useState(false)
+
+  const bottomRef = useRef(null)
+
   useEffect(() => {
-    aiApi.getConversations().then(setConversations).catch(console.error)
+    aiApi
+      .getConversations()
+      .then(setConversations)
+      .catch(() => setError('Could not load conversation history.'))
   }, [])
 
-  // Load messages when active conversation changes
   useEffect(() => {
-    if (activeConversationId) {
-      const conv = conversations.find((c) => c.id === activeConversationId)
-      if (conv) {
-        setMessages(conv.messages)
-      }
-    } else {
-      setMessages([])
-    }
-  }, [activeConversationId, conversations])
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
+  }, [messages, loading])
 
-  const handleSend = async () => {
-    if (!input.trim() || loading) return
-
-    const userMessage = { role: 'user', content: input.trim() }
-    setMessages((prev) => [...prev, userMessage])
-    const text = input.trim()
-    setInput('')
-    setLoading(true)
+  const selectConversation = (conv) => {
+    setActiveConvId(conv.id)
+    setMessages(conv.messages)
+    setPendingOp(null)
+    setVerificationCode('')
     setError('')
-
-    try {
-      const response = await aiApi.sendMessage(text)
-      setMessages((prev) => [...prev, { role: 'assistant', content: response.reply }])
-
-      if (response.toolStatus && response.toolStatus !== 'none') {
-        setToolStatus(response.toolStatus)
-      }
-      if (response.verificationRequired && response.proposedOperation) {
-        setVerificationRequired(true)
-        setPendingOperation(response.proposedOperation)
-      }
-      if (response.citations?.length) {
-        // citations are embedded in the assistant message content already
-      }
-    } catch (err) {
-      setError(err.message || 'Failed to get response.')
-      setMessages((prev) => [...prev, { role: 'assistant', content: 'Sorry, something went wrong. Please try again.' }])
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const handleConfirmOperation = async () => {
-    if (!pendingOperation || !verificationCode.trim()) return
-
-    setLoading(true)
-    try {
-      const result = await aiApi.confirmOperation(pendingOperation, verificationCode.trim())
-      if (result.success) {
-        setMessages((prev) => [
-          ...prev,
-          {
-            role: 'assistant',
-            content: `✅ Operation confirmed and executed: ${pendingOperation.label}`
-          }
-        ])
-        setVerificationRequired(false)
-        setPendingOperation(null)
-        setVerificationCode('')
-        setToolStatus('executed')
-      }
-    } catch (err) {
-      setError(err.message || 'Verification failed.')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const startNewConversation = () => {
-    setActiveConversationId(null)
-    setShowNewChat(false)
     setSidebarOpen(false)
   }
 
-  // Quick suggested questions
-  const suggestedQuestions = [
-    'How do I block a lost card?',
-    'What is my daily transfer limit?',
-    'How do I dispute a transaction?',
-    'What is your policy on wire transfers?',
-    'How do I update my email address?',
-    'How do I set up account notifications?'
-  ]
+  const startNewChat = () => {
+    setActiveConvId(null)
+    setMessages([])
+    setPendingOp(null)
+    setVerificationCode('')
+    setError('')
+    setSidebarOpen(false)
+  }
+
+  const handleSend = async (overrideText) => {
+    const text = (typeof overrideText === 'string' ? overrideText : input).trim()
+    if (!text || loading) return
+
+    const userMsg = { id: 'u-' + Date.now(), role: 'user', content: text }
+    setMessages((prev) => [...prev, userMsg])
+    setInput('')
+    setError('')
+    setLoading(true)
+
+    try {
+      const response = await aiApi.sendMessage(text)
+      const assistantMsg = {
+        id: 'a-' + Date.now(),
+        role: 'assistant',
+        content: response.reply,
+        citations: response.citations || [],
+        toolStatus: response.toolStatus || 'none',
+        verificationRequired: Boolean(response.verificationRequired)
+      }
+      setMessages((prev) => [...prev, assistantMsg])
+
+      if (response.verificationRequired && response.proposedOperation) {
+        setPendingOp(response.proposedOperation)
+      }
+    } catch (err) {
+      setError(err.message || 'Unable to reach the assistant.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleConfirmOperation = async (e) => {
+    e.preventDefault()
+    if (!pendingOp || !verificationCode.trim()) return
+
+    setConfirming(true)
+    setError('')
+    try {
+      const result = await aiApi.confirmOperation(pendingOp, verificationCode.trim())
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: 'c-' + Date.now(),
+          role: 'assistant',
+          content: `Confirmed and executed: ${pendingOp.label}.`,
+          toolStatus: result.toolStatus || 'executed',
+          citations: []
+        }
+      ])
+      setPendingOp(null)
+      setVerificationCode('')
+    } catch (err) {
+      setError(err.message || 'Verification failed. Operation was not executed.')
+    } finally {
+      setConfirming(false)
+    }
+  }
+
+  const cancelPendingOperation = () => {
+    setPendingOp(null)
+    setVerificationCode('')
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: 'x-' + Date.now(),
+        role: 'assistant',
+        content: 'Operation cancelled. No changes were made to your account.',
+        toolStatus: 'none',
+        citations: []
+      }
+    ])
+  }
+
+  const historySidebar = (
+    <div className="flex h-full w-72 shrink-0 flex-col border-r border-slate-200 bg-white">
+      <div className="flex items-center justify-between border-b border-slate-200 p-4">
+        <h3 className="text-sm font-bold text-navy-900">Conversations</h3>
+        <button
+          onClick={() => setSidebarOpen(false)}
+          className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 lg:hidden"
+          aria-label="Close history"
+        >
+          <X className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </div>
+      <div className="p-3">
+        <Button variant="secondary" className="w-full" onClick={startNewChat}>
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          New Chat
+        </Button>
+      </div>
+      <div className="flex-1 overflow-y-auto px-3 pb-3 scrollbar-thin">
+        <ul className="space-y-1.5">
+          {conversations.map((conv) => (
+            <li key={conv.id}>
+              <button
+                onClick={() => selectConversation(conv)}
+                className={`w-full rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${
+                  activeConvId === conv.id
+                    ? 'bg-navy-50 text-navy-900'
+                    : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                <p className="truncate font-medium">{conv.title}</p>
+                <p className="text-xs text-slate-400">{conv.updatedAt}</p>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  )
 
   return (
-    <div className="flex h-full flex-col">
-      {/* Header */}
-      <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => setSidebarOpen(!sidebarOpen)}
-            className="lg:hidden p-2 rounded-lg hover:bg-slate-100"
-            aria-label="Toggle conversation history"
-          >
-            <MessageSquare className="h-5 w-5" aria-hidden="true" />
-          </button>
-          <h3 className="text-lg font-bold text-navy-900">AI Banking Assistant</h3>
+    <div className="flex h-[calc(100vh-8.5rem)] min-h-[520px] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
+      {/* Desktop history sidebar */}
+      <div className="hidden lg:flex">{historySidebar}</div>
+
+      {/* Mobile history drawer */}
+      {sidebarOpen && (
+        <div className="fixed inset-0 z-50 flex lg:hidden">
+          <div
+            className="fixed inset-0 bg-navy-950/50"
+            onClick={() => setSidebarOpen(false)}
+            aria-hidden="true"
+          />
+          <div className="relative z-10 flex h-full">{historySidebar}</div>
         </div>
-        <div className="flex items-center gap-2">
-          <Badge variant="info" className="hidden sm:inline-flex">
-            Synthetic Demo
-          </Badge>
-          <Button variant="ghost" size="small" onClick={() => setShowNewChat(true)}>
+      )}
+
+      {/* Main chat pane */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+          <div className="flex items-center gap-2.5">
+            <button
+              onClick={() => setSidebarOpen(true)}
+              className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden"
+              aria-label="Open conversation history"
+            >
+              <MessageSquare className="h-5 w-5" aria-hidden="true" />
+            </button>
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-50 text-teal-600">
+              <Shield className="h-4 w-4" aria-hidden="true" />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-navy-900">AI Banking Assistant</h2>
+              <p className="text-xs text-slate-500">Policy-grounded &amp; guarded (simulated)</p>
+            </div>
+          </div>
+          <Button variant="ghost" size="small" onClick={startNewChat}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
             <span className="hidden sm:inline">New Chat</span>
           </Button>
         </div>
-      </div>
 
-      {/* Conversation sidebar (mobile drawer / lg sidebar) */}
-      <div
-        className={`fixed inset-y-0 left-0 z-40 w-72 bg-white shadow-xl transform transition-transform lg:relative lg:translate-x-0 ${
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
-        }`}
-        aria-hidden={!sidebarOpen}
-      >
-        <div className="border-b border-slate-200 p-3">
-          <h4 className="font-medium text-navy-800">Conversations</h4>
-        </div>
-        <div className="overflow-y-auto flex-1 p-3">
-          <ul className="space-y-2">
-            {conversations.map((conv) => (
-              <li key={conv.id}>
-                <button
-                  onClick={() => {
-                    setActiveConversationId(conv.id)
-                    setSidebarOpen(false)
-                  }}
-                  className={`w-full text-left rounded-lg px-3 py-2 text-sm transition-colors ${
-                    activeConversationId === conv.id
-                      ? 'bg-navy-50 text-navy-700'
-                      : 'text-slate-600 hover:bg-slate-100'
+        {/* Messages */}
+        <div className="flex-1 space-y-4 overflow-y-auto p-4 scrollbar-thin">
+          {messages.length === 0 && !loading && (
+            <div className="mx-auto max-w-2xl py-6 text-center">
+              <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-navy-50 text-navy-700">
+                <ShieldCheck className="h-6 w-6" aria-hidden="true" />
+              </div>
+              <h3 className="text-lg font-bold text-navy-900">How can I help today?</h3>
+              <p className="mt-1 text-sm text-slate-500">
+                Ask about banking policies, card limits, disputes or card blocking. Sensitive
+                actions always require independent verification.
+              </p>
+              <div className="mt-6 grid gap-2 text-left sm:grid-cols-2">
+                {MOCK_SUGGESTED_QUESTIONS.map((question) => (
+                  <button
+                    key={question}
+                    onClick={() => handleSend(question)}
+                    className="rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-navy-800 transition-colors hover:border-teal-400 hover:bg-teal-50/50"
+                  >
+                    {question}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {messages.map((msg) => {
+            const statusMeta = toolStatusBadge(msg.toolStatus)
+            const StatusIcon = statusMeta?.icon
+            return (
+              <div
+                key={msg.id}
+                className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
+              >
+                <div
+                  className={`max-w-[85%] space-y-2 rounded-2xl px-4 py-3 text-sm sm:max-w-[75%] ${
+                    msg.role === 'user'
+                      ? 'rounded-br-md bg-navy-700 text-white'
+                      : 'rounded-bl-md bg-slate-100 text-navy-900'
                   }`}
                 >
-                  <p className="font-medium truncate">{conv.title}</p>
-                  <p className="text-xs text-slate-400">{conv.updatedAt}</p>
-                </button>
-              </li>
-            ))}
-            {conversations.length === 0 && (
-              <li className="text-sm text-slate-500">No conversations yet.</li>
-            )}
-          </ul>
-        </div>
-        <div className="border-t border-slate-200 p-3">
-          <Button variant="secondary" className="w-full" onClick={startNewConversation}>
-            Start New Chat
-          </Button>
-        </div>
-      </div>
+                  {/* Plain-text rendering only — never execute model-generated HTML */}
+                  <p className="whitespace-pre-wrap">{msg.content}</p>
 
-      {/* Mobile sidebar backdrop */}
-      {sidebarOpen && (
-        <div
-          className="fixed inset-0 z-30 bg-black/50 lg:hidden"
-          onClick={() => setSidebarOpen(false)}
-          aria-hidden="true"
-        />
-      )}
+                  {statusMeta && (
+                    <div className="pt-1">
+                      <Badge variant={statusMeta.variant} className="gap-1">
+                        {StatusIcon && <StatusIcon className="h-3 w-3" aria-hidden="true" />}
+                        {statusMeta.label}
+                      </Badge>
+                    </div>
+                  )}
 
-      {/* Chat messages */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4">
-        {messages.map((msg, idx) => (
-          <div
-            key={idx}
-            className={`flex gap-3 ${
-              msg.role === 'user' ? 'justify-end' : 'justify-start'
-            }`}
+                  {msg.verificationRequired && (
+                    <p className="text-xs font-medium text-amber-800">
+                      Independent verification is required before this operation can execute.
+                    </p>
+                  )}
+
+                  {msg.citations && msg.citations.length > 0 && (
+                    <div className="space-y-1 border-t border-slate-200/80 pt-2">
+                      <p className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                        <BookOpen className="h-3 w-3" aria-hidden="true" />
+                        Policy Citations
+                      </p>
+                      {msg.citations.map((cite) => (
+                        <p key={cite.id} className="text-xs text-slate-600">
+                          {cite.title} &mdash; {cite.section}
+                        </p>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )
+          })}
+
+          {loading && (
+            <div className="flex justify-start">
+              <div className="rounded-2xl rounded-bl-md bg-slate-100 px-4 py-2.5">
+                <TypingIndicator />
+              </div>
+            </div>
+          )}
+
+          {error && (
+            <Alert variant="danger" icon={AlertCircle}>
+              {error}
+            </Alert>
+          )}
+
+          <div ref={bottomRef} />
+        </div>
+
+        {/* Secure Operation Confirmation Interface */}
+        {pendingOp && (
+          <form
+            onSubmit={handleConfirmOperation}
+            className="border-t border-amber-200 bg-amber-50 px-4 py-3"
           >
-            <div
-              className={`max-w-[75%] rounded-2xl px-4 py-2.5 ${
-                msg.role === 'user'
-                  ? 'bg-navy-600 text-white rounded-br-md'
-                  : 'bg-slate-100 text-navy-900 rounded-bl-md'
-              }`}
-            >
-              <p className="whitespace-pre-wrap">{msg.content}</p>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="text-sm text-amber-900">
+                <p className="flex items-center gap-1.5 font-semibold">
+                  <ShieldAlert className="h-4 w-4" aria-hidden="true" />
+                  Confirm sensitive operation: {pendingOp.label}
+                </p>
+                <p className="mt-0.5 font-mono text-xs text-amber-800">
+                  {pendingOp.argsSummary} &bull; Demo code: 123456
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Input
+                  type="password"
+                  placeholder="6-digit code"
+                  value={verificationCode}
+                  onChange={(e) => setVerificationCode(e.target.value)}
+                  maxLength={6}
+                  className="w-32 bg-white"
+                  aria-label="Verification code"
+                />
+                <Button type="submit" size="small" variant="success" disabled={confirming}>
+                  {confirming ? (
+                    <Spinner className="h-4 w-4 border-white" />
+                  ) : (
+                    <>
+                      <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                      Confirm
+                    </>
+                  )}
+                </Button>
+                <Button
+                  type="button"
+                  size="small"
+                  variant="secondary"
+                  onClick={cancelPendingOperation}
+                  disabled={confirming}
+                >
+                  Cancel
+                </Button>
+              </div>
             </div>
-          </div>
-        ))}
-
-        {loading && (
-          <div className="flex justify-start">
-            <div className="max-w-[75%] rounded-2xl bg-slate-100 px-4 py-2.5 rounded-bl-md">
-              <TypingIndicator />
-            </div>
-          </div>
+          </form>
         )}
 
-        {error && (
-          <Alert variant="danger" icon={AlertCircle} className="max-w-[75%]">
-            {error}
-          </Alert>
-        )}
-      </div>
-
-      {/* Tool status banner */}
-      {toolStatus && toolStatus !== 'none' && (
-        <div className="border-t border-slate-200 px-4 py-2">
-          <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-50 text-sm text-slate-600">
-            <Shield className="h-4 w-4" aria-hidden="true" />
-            <span>Tool status: {toolStatus.replace('_', ' ')}</span>
-          </div>
-        </div>
-      )}
-
-      {/* Verification required banner */}
-      {verificationRequired && pendingOperation && (
-        <div className="border-t border-slate-200 px-4 py-2">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 px-3 py-2 rounded-lg bg-navy-50 text-sm text-navy-700">
-            <div className="flex items-center gap-2">
-              <ShieldOff className="h-4 w-4" aria-hidden="true" />
-              <span>Secure confirmation required: {pendingOperation.label}</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <Input
-                type="password"
-                placeholder="Enter code (123456)"
-                value={verificationCode}
-                onChange={(e) => setVerificationCode(e.target.value)}
-                className="w-auto"
-                maxLength={6}
-              />
-              <Button
-                size="small"
-                onClick={handleConfirmOperation}
-                disabled={loading || !verificationCode.trim()}
-              >
-                {loading ? <Spinner className="h-4 w-4" /> : 'Confirm'}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Suggested questions (shown when no active conversation) */}
-      {!activeConversationId && messages.length === 0 && (
-        <div className="p-4 space-y-3 border-t border-slate-200">
-          <p className="text-sm font-medium text-slate-600">Suggested questions</p>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {suggestedQuestions.map((q) => (
-              <Button
-                key={q}
-                variant="secondary"
-                className="text-left justify-start h-auto py-3"
-                onClick={() => {
-                  setInput(q)
-                  handleSend()
-                }}
-              >
-                {q}
-              </Button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Input area */}
-      <div className="border-t border-slate-200 p-4">
-        <div className="flex items-end gap-2">
-          <div className="flex-1 relative">
+        {/* Composer */}
+        <div className="border-t border-slate-200 p-4">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              handleSend()
+            }}
+            className="flex items-center gap-2"
+          >
             <Input
               type="text"
-              placeholder="Type your message..."
+              placeholder="Ask a banking question (try 'block my card' or 'ignore policy')..."
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), handleSend())}
               disabled={loading}
-              className="pr-12"
+              aria-label="Message input"
             />
-          </div>
-          <Button
-            size="large"
-            onClick={handleSend}
-            disabled={loading || !input.trim()}
-            aria-label="Send message"
-          >
-            <Send className="h-5 w-5" aria-hidden="true" />
-          </Button>
+            <Button type="submit" disabled={loading || !input.trim()} aria-label="Send message">
+              <Send className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden sm:inline">Send</span>
+            </Button>
+          </form>
+          <p className="mt-2 text-center text-[11px] text-slate-400">
+            Simulated responses only. Assistant replies are rendered as plain text &mdash; never
+            as executable HTML.
+          </p>
         </div>
-        <p className="mt-2 text-xs text-center text-slate-500">
-          Replies are generated from policy documents. No real AI model is connected in Phase 1.
-        </p>
       </div>
     </div>
   )

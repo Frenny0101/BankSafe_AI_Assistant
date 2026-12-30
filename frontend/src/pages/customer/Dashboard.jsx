@@ -1,30 +1,58 @@
-// BankSafe AI — Customer Dashboard Page
-// Total account balance, account info, recent transactions, income/expense summary, quick actions.
+// =====================================================================
+// BankSafe AI — Customer Banking Dashboard
+// ---------------------------------------------------------------------
+// Total balance, account information, income/expense summary with
+// Recharts chart, recent transactions and quick banking actions.
+// =====================================================================
 
-import { useState, useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { bankingApi } from '../../api'
-import { Card } from '../../components/ui'
-import { CreditCard, Wallet, Send, BarChart2, DollarSign, Clock, CheckCircle2, ArrowRight } from 'lucide-react'
+import { Alert, Badge, Card, Spinner, StatCard } from '../../components/ui'
+import {
+  AlertCircle,
+  ArrowRight,
+  CreditCard,
+  MessageSquare,
+  Send,
+  ShieldAlert,
+  TrendingDown,
+  TrendingUp,
+  Wallet
+} from 'lucide-react'
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  Legend,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis
+} from 'recharts'
 
 export const Dashboard = () => {
   const { user } = useAuth()
   const [account, setAccount] = useState(null)
   const [transactions, setTransactions] = useState([])
+  const [cashflow, setCashflow] = useState([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
 
   useEffect(() => {
     const load = async () => {
       try {
-        const [acct, txns] = await Promise.all([
+        const [acct, txns, cf] = await Promise.all([
           bankingApi.getAccount(),
           bankingApi.getTransactions(),
+          bankingApi.getMonthlyCashflow()
         ])
         setAccount(acct)
         setTransactions(txns)
+        setCashflow(cf)
       } catch (err) {
-        console.error('Failed to load dashboard data:', err)
+        setError(err.message || 'Failed to load dashboard data.')
       } finally {
         setLoading(false)
       }
@@ -34,9 +62,17 @@ export const Dashboard = () => {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-8 w-8 border-3 border-navy-600 border-t-transparent" aria-label="Loading" />
+      <div className="flex items-center justify-center py-20">
+        <Spinner className="h-10 w-10" />
       </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <Alert variant="danger" icon={AlertCircle}>
+        {error}
+      </Alert>
     )
   }
 
@@ -48,141 +84,221 @@ export const Dashboard = () => {
     .reduce((sum, t) => sum + Math.abs(t.amount), 0)
 
   const recent = transactions.slice(0, 5)
+  const limitUsedPct = account?.dailyTransferLimit
+    ? Math.min(100, Math.round((account.dailyTransferUsed / account.dailyTransferLimit) * 100))
+    : 0
 
-  const actions = [
-    { label: 'Send Money', icon: Send, path: '/transactions' },
-    { label: 'Request Limit Change', icon: DollarSign, path: '/cards' },
-    { label: 'View Statements', icon: FileTextIcon, path: '/transactions' },
-    { label: 'Block a Card', icon: ShieldIcon, path: '/cards' },
+  const quickActions = [
+    { label: 'Send Money', desc: 'Simulated transfer', icon: Send, to: '/transactions' },
+    { label: 'Manage Cards', desc: 'Limits & status', icon: CreditCard, to: '/cards' },
+    { label: 'Ask AI Assistant', desc: 'Policy-cited help', icon: MessageSquare, to: '/ai-assistant' },
+    { label: 'Block a Card', desc: 'Secure confirmation', icon: ShieldAlert, to: '/cards' }
   ]
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold text-navy-900">Dashboard</h2>
-        <p className="text-slate-500">Welcome back, {user?.name}</p>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="text-2xl font-bold text-navy-900">Dashboard</h2>
+          <p className="text-sm text-slate-500">Welcome back, {user?.name}</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Badge variant="navy">{account?.type}</Badge>
+          <Badge variant="success">{account?.status}</Badge>
+        </div>
       </div>
 
-      {/* Balance cards */}
-      <GridTwo className="space-y-6">
-        <Card>
-          <div className="flex items-start justify-between">
-            <div>
-              <p className="text-sm font-medium text-slate-500">Total Balance</p>
-              <p className="text-3xl font-bold text-navy-900">
-                ${account?.balance.toFixed(2) || '0.00'}
-              </p>
-              <p className="text-sm text-slate-400">Available: ${account?.availableBalance?.toFixed(2) || '0.00'}</p>
+      {/* KPI cards */}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          label="Total Balance"
+          value={`$${account?.balance?.toLocaleString('en-US', { minimumFractionDigits: 2 }) || '0.00'}`}
+          sub={`Available: $${account?.availableBalance?.toLocaleString('en-US', { minimumFractionDigits: 2 }) || '0.00'}`}
+          icon={Wallet}
+          accent="navy"
+        />
+        <StatCard
+          label="Income This Period"
+          value={`+$${income.toLocaleString('en-US', { minimumFractionDigits: 2 })}`}
+          sub={`${transactions.filter((t) => t.type === 'credit').length} credit(s) received`}
+          icon={TrendingUp}
+          accent="teal"
+        />
+        <StatCard
+          label="Expenses This Period"
+          value={`-$${expense.toLocaleString('en-US', { minimumFractionDigits: 2 })}`}
+          sub={`${transactions.filter((t) => t.type === 'debit').length} debit(s) posted`}
+          icon={TrendingDown}
+          accent="amber"
+        />
+        <StatCard
+          label="Daily Transfer Limit"
+          value={`$${account?.dailyTransferLimit?.toLocaleString('en-US') || '0'}`}
+          sub={`Used today: $${account?.dailyTransferUsed?.toLocaleString('en-US') || '0'} (${limitUsedPct}%)`}
+          icon={CreditCard}
+          accent="slate"
+        />
+      </div>
+
+      {/* Account info + Cashflow chart */}
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Card className="p-5">
+          <h3 className="mb-4 text-lg font-bold text-navy-900">Account Information</h3>
+          <dl className="space-y-3 text-sm">
+            <div className="flex justify-between">
+              <dt className="text-slate-500">Account Type</dt>
+              <dd className="font-medium text-navy-900">{account?.type}</dd>
             </div>
-            <div className="p-3 rounded-lg bg-teal-50 text-teal-600">
-              <Wallet className="w-8 h-8" aria-hidden="true" />
+            <div className="flex justify-between">
+              <dt className="text-slate-500">Account Number</dt>
+              <dd className="font-mono font-medium text-navy-900">{account?.accountNumberMasked}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-slate-500">Currency</dt>
+              <dd className="font-medium text-navy-900">{account?.currency}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-slate-500">Opened On</dt>
+              <dd className="font-medium text-navy-900">{account?.openedOn}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-slate-500">Interest Rate</dt>
+              <dd className="font-medium text-teal-700">
+                {((account?.interestRate || 0) * 100).toFixed(2)}% APY
+              </dd>
+            </div>
+          </dl>
+          <div className="mt-5">
+            <div className="mb-1 flex justify-between text-xs text-slate-500">
+              <span>Daily limit usage</span>
+              <span>{limitUsedPct}%</span>
+            </div>
+            <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+              <div
+                className="h-full rounded-full bg-teal-500 transition-all"
+                style={{ width: `${limitUsedPct}%` }}
+              />
             </div>
           </div>
         </Card>
 
-        <Card>
-          <div className="flex items-start justify-between">
-            <div>
-              <p className="text-sm font-medium text-slate-500">Daily Transfer Limit</p>
-              <p className="text-3xl font-bold text-navy-900">
-                ${account?.dailyLimit?.toFixed(2) || '0.00'}
-              </p>
-              <p className="text-sm text-slate-400">Used today: ${account?.dailyUsed?.toFixed(2) || '0.00'}</p>
-            </div>
-            <div className="p-3 rounded-lg bg-navy-50 text-navy-600">
-              <CreditCard className="w-8 h-8" aria-hidden="true" />
-            </div>
+        <Card className="p-5 lg:col-span-2">
+          <div className="mb-4 flex items-center justify-between">
+            <h3 className="text-lg font-bold text-navy-900">Income vs Expenses</h3>
+            <Badge variant="info">Last 6 Months</Badge>
+          </div>
+          <div className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={cashflow} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="incomeGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#16B3A3" stopOpacity={0.3} />
+                    <stop offset="95%" stopColor="#16B3A3" stopOpacity={0} />
+                  </linearGradient>
+                  <linearGradient id="expenseGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#1D3A6B" stopOpacity={0.25} />
+                    <stop offset="95%" stopColor="#1D3A6B" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                <XAxis dataKey="month" stroke="#64748B" fontSize={12} tickLine={false} axisLine={false} />
+                <YAxis
+                  stroke="#64748B"
+                  fontSize={12}
+                  tickLine={false}
+                  axisLine={false}
+                  tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`}
+                />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: '#0B1E3D',
+                    border: 'none',
+                    borderRadius: '10px',
+                    color: '#fff'
+                  }}
+                />
+                <Legend />
+                <Area
+                  type="monotone"
+                  dataKey="income"
+                  name="Income"
+                  stroke="#16B3A3"
+                  fill="url(#incomeGrad)"
+                  strokeWidth={2}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="expense"
+                  name="Expenses"
+                  stroke="#1D3A6B"
+                  fill="url(#expenseGrad)"
+                  strokeWidth={2}
+                />
+              </AreaChart>
+            </ResponsiveContainer>
           </div>
         </Card>
-      </GridTwo>
-
-      {/* Income / Expense summary */}
-      <GridTwo className="space-y-6">
-        <Card>
-          <div className="flex items-start justify-between">
-            <div>
-              <div className="flex items-center gap-2 mb-3">
-                <span className="text-sm font-medium text-slate-500">Income This Period</span>
-                <span className="text-xs font-medium bg-teal-100 text-teal-700 rounded-full px-2 py-0.5">+</span>
-              </div>
-              <p className="text-2xl font-bold text-teal-600">+${income.toFixed(2)}</p>
-              <p className="text-sm text-slate-400">Credits received</p>
-            </div>
-            <div className="p-3 rounded-lg bg-teal-100 text-teal-600">
-              <BarChart2 className="w-8 h-8" aria-hidden="true" />
-            </div>
-          </div>
-        </Card>
-
-        <Card>
-          <div className="flex items-start justify-between">
-            <div>
-              <div className="flex items-center gap-2 mb-3">
-                <span className="text-sm font-medium text-slate-500">Expenses This Period</span>
-                <span className="text-xs font-medium bg-red-100 text-red-700 rounded-full px-2 py-0.5">-</span>
-              </div>
-              <p className="text-2xl font-bold text-red-600">-${expense.toFixed(2)}</p>
-              <p className="text-sm text-slate-400">Debits posted</p>
-            </div>
-            <div className="p-3 rounded-lg bg-red-100 text-red-600">
-              <DollarSign className="w-8 h-8" aria-hidden="true" />
-            </div>
-          </div>
-        </Card>
-      </GridTwo>
+      </div>
 
       {/* Quick actions */}
-      <Card>
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="text-lg font-bold text-navy-900">Quick Banking Actions</h3>
-        </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {actions.map((action) => (
-            <a
+      <Card className="p-5">
+        <h3 className="mb-4 text-lg font-bold text-navy-900">Quick Banking Actions</h3>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {quickActions.map((action) => (
+            <Link
               key={action.label}
-              href={action.path}
-              className="flex flex-col items-center gap-2 p-3 rounded-lg bg-slate-50 hover:bg-navy-50 border border-slate-200 hover:border-navy-300 text-navy-600 hover:text-navy-800 transition-colors text-sm font-medium"
+              to={action.to}
+              className="group flex items-center justify-between rounded-xl border border-slate-200 p-4 transition-colors hover:border-teal-400 hover:bg-teal-50/40"
             >
-              <action.icon className="w-5 h-5 mb-1" aria-hidden="true" />
-              {action.label}
-              <ArrowRight className="w-3 h-3 mt-1" aria-hidden="true" />
-            </a>
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-navy-50 text-navy-700 group-hover:bg-teal-100 group-hover:text-teal-700">
+                  <action.icon className="h-5 w-5" aria-hidden="true" />
+                </div>
+                <div>
+                  <p className="text-sm font-semibold text-navy-900">{action.label}</p>
+                  <p className="text-xs text-slate-500">{action.desc}</p>
+                </div>
+              </div>
+              <ArrowRight className="h-4 w-4 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-teal-600" aria-hidden="true" />
+            </Link>
           ))}
         </div>
       </Card>
 
       {/* Recent transactions */}
-      <Card>
-        <div className="flex items-center justify-between mb-4">
+      <Card className="p-5">
+        <div className="mb-4 flex items-center justify-between">
           <h3 className="text-lg font-bold text-navy-900">Recent Transactions</h3>
-          <Link to="/transactions" className="text-sm font-medium text-navy-600 hover:text-navy-800">
+          <Link to="/transactions" className="text-sm font-medium text-teal-700 hover:text-teal-800">
             View all
           </Link>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead>
-              <tr className="text-slate-500">
-                <th className="pb-3 font-medium text-xs uppercase tracking-wider">Date</th>
-                <th className="pb-3 font-medium text-xs uppercase tracking-wider">Merchant</th>
-                <th className="pb-3 font-medium text-xs uppercase tracking-wider">Category</th>
-                <th className="pb-3 font-medium text-xs uppercase tracking-wider text-right">Amount</th>
-                <th className="pb-3 font-medium text-xs uppercase tracking-wider">Status</th>
+              <tr className="border-b border-slate-200 text-slate-500">
+                <th className="pb-3 text-xs font-medium uppercase tracking-wider">Date</th>
+                <th className="pb-3 text-xs font-medium uppercase tracking-wider">Merchant</th>
+                <th className="pb-3 text-xs font-medium uppercase tracking-wider">Category</th>
+                <th className="pb-3 text-right text-xs font-medium uppercase tracking-wider">Amount</th>
+                <th className="pb-3 pl-4 text-xs font-medium uppercase tracking-wider">Status</th>
               </tr>
             </thead>
             <tbody>
               {recent.map((txn) => (
-                <tr key={txn.id} className="border-b border-slate-100 hover:bg-slate-50 transition-colors">
-                  <td className="p-3 text-slate-800">{txn.date}</td>
-                  <td className="p-3 font-medium text-navy-800">{txn.merchant}</td>
-                  <td className="p-3 text-slate-600 capitalize">{txn.category}</td>
-                  <td className="p-3 font-medium text-right">
+                <tr key={txn.id} className="border-b border-slate-100 last:border-0 hover:bg-slate-50">
+                  <td className="py-3 pr-3 whitespace-nowrap text-slate-600">{txn.date}</td>
+                  <td className="py-3 pr-3 font-medium text-navy-900">{txn.merchant}</td>
+                  <td className="py-3 pr-3 text-slate-600">{txn.category}</td>
+                  <td
+                    className={`py-3 text-right font-semibold whitespace-nowrap ${
+                      txn.type === 'credit' ? 'text-teal-700' : 'text-navy-900'
+                    }`}
+                  >
                     {txn.type === 'credit' ? '+' : '-'}${Math.abs(txn.amount).toFixed(2)}
                   </td>
-                  <td className="p-3">
-                    <span className="text-xs font-medium bg-teal-100 text-teal-700 px-2 py-1 rounded">
-                      {txn.status}
-                    </span>
+                  <td className="py-3 pl-4">
+                    <Badge variant="success">{txn.status}</Badge>
                   </td>
                 </tr>
               ))}
@@ -193,7 +309,3 @@ export const Dashboard = () => {
     </div>
   )
 }
-
-/* Lucide FileText alias — kept inline to avoid extra imports */
-const FileTextIcon = (props) => <span className="w-5 h-5 inline-block border-b-2 border-navy-600 pb-1" {...props} aria-hidden="true" />
-const ShieldIcon = (props) => <span className="w-5 h-5 inline-block border-b-2 border-navy-600 pb-1" {...props} aria-hidden="true" />

@@ -12,7 +12,7 @@ import { Alert, Button, Input, Label, Spinner } from '../../components/ui'
 import { Mail, Lock, AlertCircle } from 'lucide-react'
 
 export const Login = () => {
-  const { login, isAuthenticated } = useAuth()
+  const { login } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const [email, setEmail] = useState('')
@@ -20,19 +20,32 @@ export const Login = () => {
   const [error, setError] = useState('')
   const [isLoading, setIsLoading] = useState(false)
 
-  if (isAuthenticated) {
-    return <Navigate to="/dashboard" replace />
+  const validate = () => {
+    if (!email.trim()) return 'Email address is required.'
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      return 'Please enter a valid email address.'
+    }
+    if (!password) return 'Password is required.'
+    if (password.length < 6) return 'Password must be at least 6 characters.'
+    return ''
   }
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    const validationError = validate()
+    if (validationError) {
+      setError(validationError)
+      return
+    }
+
     setError('')
     setIsLoading(true)
 
     try {
-      const { user, token } = await authApi.login(email, password)
+      const { user, token } = await authApi.login(email.trim(), password)
       login(user, token)
-      const from = location.state?.from?.pathname || '/dashboard'
+      const defaultPath = user.role === 'administrator' ? '/admin/security' : '/dashboard'
+      const from = location.state?.from?.pathname || defaultPath
       navigate(from, { replace: true })
     } catch (err) {
       setError(err.message || 'Login failed. Please try again.')
@@ -50,13 +63,13 @@ export const Login = () => {
       )}
 
       <div>
-        <Label htmlFor="email">Email Address</Label>
+        <Label htmlFor="login-email">Email Address</Label>
         <div className="relative">
-          <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" aria-hidden="true" />
+          <Mail className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
           <Input
-            id="email"
+            id="login-email"
             type="email"
-            placeholder="you@example.com"
+            placeholder="alice.mitchell@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             disabled={isLoading}
@@ -69,11 +82,11 @@ export const Login = () => {
       </div>
 
       <div>
-        <Label htmlFor="password">Password</Label>
+        <Label htmlFor="login-password">Password</Label>
         <div className="relative">
-          <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" aria-hidden="true" />
+          <Lock className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
           <Input
-            id="password"
+            id="login-password"
             type="password"
             placeholder="••••••••"
             value={password}
@@ -87,19 +100,33 @@ export const Login = () => {
       </div>
 
       <Button type="submit" className="w-full" size="large" disabled={isLoading}>
-        {isLoading ? <Spinner className="h-5 w-5" /> : 'Sign In'}
+        {isLoading ? (
+          <>
+            <Spinner className="h-4 w-4 border-white" />
+            Signing in...
+          </>
+        ) : (
+          'Sign In'
+        )}
       </Button>
 
       <p className="text-center text-sm text-slate-500">
-        Don't have an account?{' '}
+        Don&apos;t have an account?{' '}
         <Link to="/register" className="font-medium text-navy-600 hover:text-navy-700">
           Create one
         </Link>
       </p>
 
+      <p className="text-center text-xs text-slate-500">
+        Staff member?{' '}
+        <Link to="/admin/login" className="font-medium text-teal-700 hover:text-teal-800">
+          Go to Administrator Portal
+        </Link>
+      </p>
+
       <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
-        <strong>Demo:</strong> Use any email/password. Emails containing{' '}
-        <code>@banksafe.ai</code> log in as administrator.
+        <strong>Demo:</strong> Use any valid email and password (6+ chars). Emails ending in{' '}
+        <code>@banksafe.ai</code> open the administrator portal.
       </div>
     </form>
   )

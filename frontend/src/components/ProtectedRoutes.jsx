@@ -1,108 +1,67 @@
 // =====================================================================
 // BankSafe AI — PROTECTED ROUTE WRAPPERS
 // ---------------------------------------------------------------------
-// These components wrap page routes to enforce frontend navigation logic.
-// =====================================================================
-// IMPORTANT FRONTEND DISCLAIMER:
-// The role checks in these components are UI helpers only — they are NOT
-// real authorization controls. The backend must always verify:
-//   • user ownership of the account
-//   • user role permissions
-//   • transaction ownership
-//   • request legitimacy
-// 
-// Frontend-only checks prevent casual navigation between customer and admin pages
-// from a logged-in user's perspective but CANNOT replace server-side
-// enforcement. All API calls must be validated by the backend service layer.
-//
+// SECURITY DISCLAIMER:
+// Frontend role checks are UI HELPERS ONLY — they are NOT real
+// authorization controls. The Express backend (Phase 2) must verify
+// authentication, roles and resource ownership on every API request.
 // =====================================================================
 
-import { Navigate } from 'react-router-dom'
+import { Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { Spinner } from './ui'
 
-/* ---------------------------------------------------------------
-   CustomerProtectedRoute
-   - Only allow 'customer' role to proceed.
-   - Redirect authenticated admins to their portal.
-   - Redirect unauthenticated users to login.
-   --------------------------------------------------------------- */
+const LoadingScreen = () => (
+  <div className="flex min-h-screen items-center justify-center bg-slate-50">
+    <Spinner className="h-8 w-8" />
+  </div>
+)
 
 export const CustomerProtectedRoute = ({ children }) => {
   const { user, isAuthenticated, isLoading } = useAuth()
+  const location = useLocation()
 
-  // While loading, show a spinner so the page isn't blank.
-  if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <Spinner />
-      </div>
-    )
-  }
+  if (isLoading) return <LoadingScreen />
 
-  // If not authenticated, send to login (preserve intended destination).
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace />
+    return <Navigate to="/login" state={{ from: location }} replace />
   }
 
-  // Frontend-only role check — NOT a security control.
-  // If the user somehow has admin role, send them to admin portal.
-  if (user && user.role === 'administrator') {
+  // Frontend-only check — NOT a security boundary.
+  if (user?.role === 'administrator') {
     return <Navigate to="/admin/security" replace />
   }
 
-  // Otherwise render the children (the customer page).
   return children
 }
-
-/* ---------------------------------------------------------------
-   AdminProtectedRoute
-   - Only allow 'administrator' role to proceed.
-   - Redirect authenticated customers to their portal.
-   - Redirect unauthenticated users to admin login.
-   --------------------------------------------------------------- */
 
 export const AdminProtectedRoute = ({ children }) => {
   const { user, isAuthenticated, isLoading } = useAuth()
+  const location = useLocation()
 
-  if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <Spinner />
-      </div>
-    )
-  }
+  if (isLoading) return <LoadingScreen />
 
   if (!isAuthenticated) {
-    return <Navigate to="/admin/login" replace />
+    return <Navigate to="/admin/login" state={{ from: location }} replace />
   }
 
-  // Frontend-only role check — NOT a security control.
-  if (user && user.role === 'customer') {
+  // Frontend-only check — NOT a security boundary.
+  if (user?.role !== 'administrator') {
     return <Navigate to="/dashboard" replace />
   }
 
   return children
 }
 
-/* ---------------------------------------------------------------
-   PublicOnlyRoute
-   - Redirect authenticated users away from login/register.
-   - Allow unauthenticated users through.
-   --------------------------------------------------------------- */
-
 export const PublicOnlyRoute = ({ children }) => {
-  const { isAuthenticated, isLoading } = useAuth()
+  const { user, isAuthenticated, isLoading } = useAuth()
 
-  if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <Spinner />
-      </div>
-    )
-  }
+  if (isLoading) return <LoadingScreen />
 
   if (isAuthenticated) {
-    return <Navigate to="/dashboard" replace />
+    const destination =
+      user?.role === 'administrator' ? '/admin/security' : '/dashboard'
+    return <Navigate to={destination} replace />
   }
 
   return children

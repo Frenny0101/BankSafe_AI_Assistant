@@ -1,35 +1,44 @@
+// =====================================================================
 // BankSafe AI — Admin Login Page
-// Separate admin portal entry point.
+// ---------------------------------------------------------------------
+// Separate administrator portal entry point.
+// =====================================================================
 
 import { useState } from 'react'
-import { Navigate, useLocation, Link } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { authApi } from '../../api'
-import { PublicLayout } from '../../components/Layouts'
-import { Button, Input, Label } from '../../components/ui'
+import { Alert, Button, Input, Label, Spinner } from '../../components/ui'
+import { Mail, Lock, AlertCircle, Shield } from 'lucide-react'
 
 export const AdminLogin = () => {
-  const { login, isAuthenticated } = useAuth()
+  const { login } = useAuth()
+  const navigate = useNavigate()
   const location = useLocation()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [isLoading, setIsLoading] = useState(false)
 
-  if (isAuthenticated) {
-    return <Navigate to="/admin/security" replace />
-  }
-
   const handleSubmit = async (e) => {
     e.preventDefault()
+    if (!email.trim() || !password) {
+      setError('Email and password are required.')
+      return
+    }
+    if (!email.trim().toLowerCase().endsWith('@banksafe.ai')) {
+      setError('Use a demo administrator email ending in @banksafe.ai.')
+      return
+    }
+
     setError('')
     setIsLoading(true)
 
     try {
-      const { user, token } = await authApi.login(email, password)
+      const { user, token } = await authApi.login(email.trim(), password)
       login(user, token)
       const from = location.state?.from?.pathname || '/admin/security'
-      window.location.href = from
+      navigate(from, { replace: true })
     } catch (err) {
       setError(err.message || 'Login failed. Please try again.')
     } finally {
@@ -38,39 +47,43 @@ export const AdminLogin = () => {
   }
 
   return (
-    <PublicLayout title="Administrator Portal">
-      <div className="mb-6 p-4 rounded-lg bg-teal-50 border border-teal-100">
-        <p className="text-sm text-teal-800">
-          <strong>Admin Demo:</strong> Use an email containing <code>@banksafe.ai</code> to access the administrator portal.
-        </p>
-      </div>
+    <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+      <Alert variant="info" icon={Shield}>
+        <strong>Admin Demo:</strong> Use an email ending in <code>@banksafe.ai</code> (e.g.{' '}
+        <code>dana.reyes@banksafe.ai</code>). Role checks here are UI-only.
+      </Alert>
 
-      <form onSubmit={handleSubmit} className="space-y-6" noValidate>
-        {error && (
-          <div className="p-3 rounded-lg bg-red-50 text-red-700 text-sm" role="alert">
-            {error}
-          </div>
-        )}
+      {error && (
+        <Alert variant="danger" icon={AlertCircle}>
+          {error}
+        </Alert>
+      )}
 
-        <div>
-          <Label htmlFor="email">Email Address</Label>
+      <div>
+        <Label htmlFor="admin-email">Administrator Email</Label>
+        <div className="relative">
+          <Mail className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
           <Input
-            id="email"
+            id="admin-email"
             type="email"
-            placeholder="admin@banksafe.ai"
+            placeholder="dana.reyes@banksafe.ai"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             disabled={isLoading}
             required
             autoComplete="email"
             autoFocus
+            className="pl-10"
           />
         </div>
+      </div>
 
-        <div>
-          <Label htmlFor="password">Password</Label>
+      <div>
+        <Label htmlFor="admin-password">Password</Label>
+        <div className="relative">
+          <Lock className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
           <Input
-            id="password"
+            id="admin-password"
             type="password"
             placeholder="••••••••"
             value={password}
@@ -78,19 +91,27 @@ export const AdminLogin = () => {
             disabled={isLoading}
             required
             autoComplete="current-password"
+            className="pl-10"
           />
         </div>
+      </div>
 
-        <Button type="submit" className="w-full" size="large" disabled={isLoading}>
-          {isLoading ? 'Signing in...' : 'Sign In'}
-        </Button>
+      <Button type="submit" className="w-full" size="large" disabled={isLoading}>
+        {isLoading ? (
+          <>
+            <Spinner className="h-4 w-4 border-white" />
+            Signing in...
+          </>
+        ) : (
+          'Sign In to Admin Portal'
+        )}
+      </Button>
 
-        <p className="text-center text-sm text-slate-500">
-          <Link to="/login" className="text-navy-600 hover:text-navy-700 font-medium">
-            Customer portal instead?
-          </Link>
-        </p>
-      </form>
-    </PublicLayout>
+      <p className="text-center text-sm text-slate-500">
+        <Link to="/login" className="font-medium text-navy-600 hover:text-navy-700">
+          Customer portal instead?
+        </Link>
+      </p>
+    </form>
   )
 }

@@ -1,65 +1,80 @@
 // =====================================================================
 // BankSafe AI — Customer Transactions Page
 // ---------------------------------------------------------------------
-// Transaction history, search/filter, details, simulated transfer form, confirmation dialog.
+// Transaction history, search/filter, transaction details dialog,
+// simulated money transfer form and confirmation dialog.
 // =====================================================================
 
-import { useState, useEffect } from 'react'
-import { Link } from 'react-router-dom'
-import { useSearchParams } from 'react-router-dom'
+import { useEffect, useState } from 'react'
 import { bankingApi } from '../../api'
-import { Card, Badge, Button, Input, Label } from '../../components/ui'
-import { Search, Filter, Clock, ArrowRight, CheckCircle2, X } from 'lucide-react'
-import { Alert } from '../../components/ui'
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Input,
+  Label,
+  Modal,
+  Select,
+  Spinner
+} from '../../components/ui'
+import {
+  AlertCircle,
+  CheckCircle2,
+  Clock,
+  Search,
+  Send
+} from 'lucide-react'
 
-// Define MOCK_SUGGESTED_QUESTIONS inline for the assistant sidebar
-const MOCK_SUGGESTED_QUESTIONS = [
-  'How do I block a lost card?',
-  'What is my daily transfer limit?',
-  'How do I dispute a transaction?',
-  'What is your policy on wire transfers?',
-  'How do I update my email address?',
-  'How do I set up account notifications?'
+const CATEGORIES = [
+  'all',
+  'Groceries',
+  'Transport',
+  'Entertainment',
+  'Health',
+  'Dining',
+  'Income',
+  'Transfer'
 ]
 
 export const Transactions = () => {
   const [transactions, setTransactions] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [search, setSearch] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('all')
-  const [transferModal, setTransferModal] = useState(false)
-  const [confirmModal, setConfirmModal] = useState(false)
   const [selectedTxn, setSelectedTxn] = useState(null)
 
-  const [transferForm, setTransferForm] = useState({
-    toAccount: '',
-    amount: '',
-    note: '',
-  })
+  const [transferOpen, setTransferOpen] = useState(false)
+  const [confirmOpen, setConfirmOpen] = useState(false)
+  const [lastRef, setLastRef] = useState('')
+  const [transferForm, setTransferForm] = useState({ toAccount: '', amount: '', note: '' })
   const [transferError, setTransferError] = useState('')
   const [transferLoading, setTransferLoading] = useState(false)
 
-  const categories = ['all', 'Groceries', 'Transport', 'Entertainment', 'Health', 'Dining', 'Income']
+  const loadTransactions = async () => {
+    try {
+      const data = await bankingApi.getTransactions()
+      setTransactions(data)
+    } catch (err) {
+      setLoadError(err.message || 'Failed to load transactions.')
+    } finally {
+      setLoading(false)
+    }
+  }
 
   useEffect(() => {
-    const load = async () => {
-      try {
-        const data = await bankingApi.getTransactions()
-        setTransactions(data)
-      } catch (err) {
-        console.error('Failed to load transactions:', err)
-      } finally {
-        setLoading(false)
-      }
-    }
-    load()
+    loadTransactions()
   }, [])
 
   const filtered = transactions
     .filter((txn) => {
+      const q = search.toLowerCase()
       const matchesSearch =
-        txn.merchant.toLowerCase().includes(search.toLowerCase()) ||
-        txn.category.toLowerCase().includes(search.toLowerCase())
+        txn.merchant.toLowerCase().includes(q) ||
+        txn.category.toLowerCase().includes(q) ||
+        txn.location.toLowerCase().includes(q)
       const matchesCategory = categoryFilter === 'all' || txn.category === categoryFilter
       return matchesSearch && matchesCategory
     })
@@ -70,16 +85,12 @@ export const Transactions = () => {
     setTransferError('')
     setTransferLoading(true)
     try {
-      const result = await bankingApi.transfer({
-        toAccount: transferForm.toAccount,
-        amount: parseFloat(transferForm.amount),
-        note: transferForm.note,
-      })
-      setTransferModal(false)
-      setConfirmModal(false)
+      const result = await bankingApi.transfer(transferForm)
+      setLastRef(result.reference)
+      setTransferOpen(false)
+      setConfirmOpen(true)
       setTransferForm({ toAccount: '', amount: '', note: '' })
-      const data = await bankingApi.getTransactions()
-      setTransactions(data)
+      await loadTransactions()
     } catch (err) {
       setTransferError(err.message || 'Transfer failed.')
     } finally {
@@ -87,186 +98,280 @@ export const Transactions = () => {
     }
   }
 
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-20">
+        <Spinner className="h-10 w-10" />
+      </div>
+    )
+  }
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold text-navy-900">Transactions</h2>
-        <button
-          onClick={() => setTransferModal(true)}
-          className="flex items-center gap-2 px-4 py-2 bg-navy-600 text-white rounded-lg hover:bg-navy-700 transition-colors text-sm font-medium"
-        >
-          <SendIcon className="w-4 h-4" aria-hidden="true" />
-          Transfer
-        </button>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="text-2xl font-bold text-navy-900">Transactions</h2>
+          <p className="text-sm text-slate-500">
+            Search, filter, inspect details or simulate a transfer
+          </p>
+        </div>
+        <Button onClick={() => setTransferOpen(true)}>
+          <Send className="h-4 w-4" aria-hidden="true" />
+          New Transfer
+        </Button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+      {loadError && (
+        <Alert variant="danger" icon={AlertCircle}>
+          {loadError}
+        </Alert>
+      )}
+
+      {/* Search & Filter bar */}
+      <div className="grid gap-4 md:grid-cols-3">
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" aria-hidden="true" />
-          <input
+          <Search
+            className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+            aria-hidden="true"
+          />
+          <Input
             type="text"
-            placeholder="Search merchant or category..."
+            placeholder="Search merchant, category or location..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full px-3 py-2 pl-9 rounded-lg border border-slate-300 focus-visible:ring-2 focus-visible:ring-navy-300 focus-visible:border-transparent transition-colors"
+            className="pl-9"
           />
         </div>
-        <select
+        <Select
           value={categoryFilter}
           onChange={(e) => setCategoryFilter(e.target.value)}
-          className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white focus-visible:ring-2 focus-visible:ring-navy-300 focus-visible:border-transparent"
+          aria-label="Filter by category"
         >
-          {categories.map((cat) => (
+          {CATEGORIES.map((cat) => (
             <option key={cat} value={cat}>
               {cat === 'all' ? 'All Categories' : cat}
             </option>
           ))}
-        </select>
-        <div className="flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-300 bg-white">
-          <Clock className="w-4 h-4 text-slate-400" aria-hidden="true" />
-          <span className="text-sm text-slate-600">{filtered.length} transaction{filtered.length !== 1 ? 's' : ''}</span>
+        </Select>
+        <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-600">
+          <Clock className="h-4 w-4 text-slate-400" aria-hidden="true" />
+          <span>
+            {filtered.length} transaction{filtered.length !== 1 ? 's' : ''}
+          </span>
         </div>
       </div>
 
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm">
-          <thead>
-            <tr className="text-slate-500">
-              <th className="pb-3 font-medium text-xs uppercase tracking-wider">Date</th>
-              <th className="pb-3 font-medium text-xs uppercase tracking-wider">Merchant</th>
-              <th className="pb-3 font-medium text-xs uppercase tracking-wider">Category</th>
-              <th className="pb-3 font-medium text-xs uppercase tracking-wider text-right">Amount</th>
-              <th className="pb-3 font-medium text-xs uppercase tracking-wider">Status</th>
-              <th className="pb-3 font-medium text-xs uppercase tracking-wider">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filtered.map((txn) => (
-              <tr key={txn.id} className="border-b border-slate-100 hover:bg-slate-50 transition-colors">
-                <td className="p-3 text-slate-800">{txn.date}</td>
-                <td className="p-3 font-medium text-navy-800">{txn.merchant}</td>
-                <td className="p-3 text-slate-600 capitalize">{txn.category}</td>
-                <td className="p-3 font-medium text-right">
-                  {txn.type === 'credit' ? '+' : '-'}${'$'}{Math.abs(txn.amount).toFixed(2)}
-                </td>
-                <td className="p-3">
-                  <Badge variant="success">{txn.status}</Badge>
-                </td>
-                <td className="p-3">
-                  <button
-                    onClick={() => setSelectedTxn(txn)}
-                    className="text-xs text-navy-600 hover:text-navy-800 underline decoration-slate-300 hover:decoration-navy-600"
+      {/* Table */}
+      <Card className="overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-slate-50">
+              <tr className="text-slate-500">
+                <th className="px-4 py-3 text-xs font-medium uppercase tracking-wider">Date</th>
+                <th className="px-4 py-3 text-xs font-medium uppercase tracking-wider">Merchant</th>
+                <th className="px-4 py-3 text-xs font-medium uppercase tracking-wider">Category</th>
+                <th className="px-4 py-3 text-right text-xs font-medium uppercase tracking-wider">
+                  Amount
+                </th>
+                <th className="px-4 py-3 text-xs font-medium uppercase tracking-wider">Status</th>
+                <th className="px-4 py-3 text-xs font-medium uppercase tracking-wider">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((txn) => (
+                <tr key={txn.id} className="border-t border-slate-100 hover:bg-slate-50">
+                  <td className="whitespace-nowrap px-4 py-3 text-slate-600">{txn.date}</td>
+                  <td className="px-4 py-3 font-medium text-navy-900">{txn.merchant}</td>
+                  <td className="px-4 py-3 text-slate-600">{txn.category}</td>
+                  <td
+                    className={`whitespace-nowrap px-4 py-3 text-right font-semibold ${
+                      txn.type === 'credit' ? 'text-teal-700' : 'text-navy-900'
+                    }`}
                   >
-                    Details
-                  </button>
-                </td>
-              </tr>
-            ))}
-            {filtered.length === 0 && (
-              <tr>
-                <td colSpan={6} className="p-6 text-center text-slate-500">
-                  No transactions found.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+                    {txn.type === 'credit' ? '+' : '-'}${Math.abs(txn.amount).toFixed(2)}
+                  </td>
+                  <td className="px-4 py-3">
+                    <Badge variant="success">{txn.status}</Badge>
+                  </td>
+                  <td className="px-4 py-3">
+                    <button
+                      onClick={() => setSelectedTxn(txn)}
+                      className="text-xs font-medium text-navy-600 underline decoration-slate-300 hover:text-navy-800"
+                    >
+                      Details
+                    </button>
+                  </td>
+                </tr>
+              ))}
+              {filtered.length === 0 && (
+                <tr>
+                  <td colSpan={6}>
+                    <EmptyState
+                      icon={Search}
+                      title="No transactions found"
+                      description="Try clearing your search or choosing a different category."
+                    />
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </Card>
 
-      {/* Transfer modal */}
-      <div
-        className={transferModal ? 'fixed inset-0 z-50 flex items-center justify-center p-4' : 'hidden'}
+      {/* Transaction Details Modal */}
+      <Modal
+        open={!!selectedTxn}
+        onClose={() => setSelectedTxn(null)}
+        title="Transaction Details"
       >
-        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setTransferModal(false)} />
-        <div className="bg-white rounded-2xl shadow-card p-6 w-full max-w-md">
-          <button
-            onClick={() => setTransferModal(false)}
-            className="absolute top-4 right-4 p-2 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100"
-          >
-            <X className="w-5 h-5" aria-hidden="true" />
-          </button>
-          <h3 className="text-lg font-bold text-navy-900 mb-2">Simulated Money Transfer</h3>
-          <p className="text-sm text-slate-500 mb-6">
-            Enter a recipient account and amount. This is a simulated transfer — no real funds move.
-          </p>
-          <form onSubmit={handleTransfer} className="space-y-4">
-            <div>
-              <Label htmlFor="toAccount">Recipient Account</Label>
-              <Input
-                id="toAccount"
-                type="text"
-                placeholder="**** **** **** 1234"
-                value={transferForm.toAccount}
-                onChange={(e) => setTransferForm({ ...transferForm, toAccount: e.target.value })}
-                required
-              />
-            </div>
-            <div>
-              <Label htmlFor="amount">Amount</Label>
-              <Input
-                id="amount"
-                type="number"
-                step="0.01"
-                min="0"
-                placeholder="0.00"
-                value={transferForm.amount}
-                onChange={(e) => setTransferForm({ ...transferForm, amount: e.target.value })}
-                required
-              />
-            </div>
-            <div>
-              <Label htmlFor="note">Note</Label>
-              <Input
-                id="note"
-                type="text"
-                placeholder="Payment for..."
-                value={transferForm.note}
-                onChange={(e) => setTransferForm({ ...transferForm, note: e.target.value })}
-              />
-            </div>
-            {transferError && (
-              <div className="p-2 rounded-lg bg-red-50 text-red-700 text-sm">{transferError}</div>
-            )}
-            <div className="flex gap-3 pt-4">
-              <button
-                type="button"
-                onClick={() => setTransferModal(false)}
-                className="flex-1 px-4 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100"
+        {selectedTxn && (
+          <div className="space-y-4">
+            <div className="rounded-xl bg-slate-50 p-4 text-center">
+              <p className="text-xs uppercase tracking-wider text-slate-500">
+                {selectedTxn.category}
+              </p>
+              <p
+                className={`mt-1 text-2xl font-bold ${
+                  selectedTxn.type === 'credit' ? 'text-teal-700' : 'text-navy-900'
+                }`}
               >
-                Cancel
-              </button>
-              <Button type="submit" disabled={transferLoading} size="medium">
-                {transferLoading ? 'Sending...' : 'Confirm Transfer'}
+                {selectedTxn.type === 'credit' ? '+' : '-'}$
+                {Math.abs(selectedTxn.amount).toFixed(2)}
+              </p>
+              <p className="mt-1 text-sm font-medium text-navy-800">{selectedTxn.merchant}</p>
+            </div>
+            <dl className="space-y-2.5 text-sm">
+              <div className="flex justify-between">
+                <dt className="text-slate-500">Transaction ID</dt>
+                <dd className="font-mono text-navy-900">{selectedTxn.id}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-slate-500">Date</dt>
+                <dd className="text-navy-900">{selectedTxn.date}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-slate-500">Type</dt>
+                <dd className="capitalize text-navy-900">{selectedTxn.type}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-slate-500">Location / Note</dt>
+                <dd className="text-right text-navy-900">{selectedTxn.location}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-slate-500">Status</dt>
+                <dd>
+                  <Badge variant="success">{selectedTxn.status}</Badge>
+                </dd>
+              </div>
+            </dl>
+            <div className="flex justify-end pt-2">
+              <Button variant="secondary" onClick={() => setSelectedTxn(null)}>
+                Close
               </Button>
             </div>
-          </form>
-        </div>
-      </div>
-
-      {/* Confirmation dialog */}
-      <div
-        className={confirmModal ? 'fixed inset-0 z-50 flex items-center justify-center p-4' : 'hidden'}
-      >
-        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setConfirmModal(false)} />
-        <div className="bg-white rounded-2xl shadow-card p-6 w-full max-w-md">
-          <div className="w-12 h-12 rounded-full bg-teal-100 flex items-center justify-center mx-auto mb-4">
-            <CheckCircle2 className="w-6 h-6 text-teal-600" aria-hidden="true" />
           </div>
-          <h3 className="text-lg font-bold text-navy-900 mb-2">Transfer Confirmed</h3>
-          <p className="text-sm text-slate-600 mb-6">Your simulated transfer has been processed.</p>
-          <Button className="w-full" onClick={() => setConfirmModal(false)}>
+        )}
+      </Modal>
+
+      {/* Simulated Transfer Form Modal */}
+      <Modal
+        open={transferOpen}
+        onClose={() => {
+          setTransferOpen(false)
+          setTransferError('')
+        }}
+        title="Simulated Money Transfer"
+      >
+        <form onSubmit={handleTransfer} className="space-y-4">
+          <p className="text-sm text-slate-500">
+            This is a simulated transfer using synthetic data. No real funds move.
+          </p>
+          {transferError && (
+            <Alert variant="danger" icon={AlertCircle}>
+              {transferError}
+            </Alert>
+          )}
+          <div>
+            <Label htmlFor="toAccount">Recipient Account</Label>
+            <Input
+              id="toAccount"
+              type="text"
+              placeholder="e.g. 9876543210 (shown masked)"
+              value={transferForm.toAccount}
+              onChange={(e) => setTransferForm({ ...transferForm, toAccount: e.target.value })}
+              required
+            />
+          </div>
+          <div>
+            <Label htmlFor="transferAmount">Amount (USD)</Label>
+            <Input
+              id="transferAmount"
+              type="number"
+              step="0.01"
+              min="0.01"
+              placeholder="0.00"
+              value={transferForm.amount}
+              onChange={(e) => setTransferForm({ ...transferForm, amount: e.target.value })}
+              required
+            />
+          </div>
+          <div>
+            <Label htmlFor="transferNote">Note (optional)</Label>
+            <Input
+              id="transferNote"
+              type="text"
+              placeholder="Rent, dinner split, etc."
+              value={transferForm.note}
+              onChange={(e) => setTransferForm({ ...transferForm, note: e.target.value })}
+            />
+          </div>
+          <div className="flex justify-end gap-3 pt-2">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setTransferOpen(false)}
+              disabled={transferLoading}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={transferLoading}>
+              {transferLoading ? (
+                <>
+                  <Spinner className="h-4 w-4 border-white" />
+                  Processing...
+                </>
+              ) : (
+                'Confirm Transfer'
+              )}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Transfer Confirmation Dialog */}
+      <Modal
+        open={confirmOpen}
+        onClose={() => setConfirmOpen(false)}
+        title="Transfer Confirmed"
+      >
+        <div className="flex flex-col items-center text-center">
+          <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-teal-100">
+            <CheckCircle2 className="h-6 w-6 text-teal-600" aria-hidden="true" />
+          </div>
+          <p className="text-sm text-slate-600">
+            Your simulated transfer has been recorded in the demo ledger.
+          </p>
+          {lastRef && (
+            <p className="mt-2 rounded-lg bg-slate-50 px-3 py-1.5 font-mono text-xs text-navy-800">
+              Reference: {lastRef}
+            </p>
+          )}
+          <Button className="mt-6 w-full" onClick={() => setConfirmOpen(false)}>
             Done
           </Button>
         </div>
-      </div>
+      </Modal>
     </div>
   )
 }
-
-/* Lucide SendIcon */
-const SendIcon = (props) => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5" {...props} aria-hidden="true">
-    <line x1="22" y1="2" x2="11" y2="13" />
-    <polygon points="22 2 15 22 11 13 2 9 22 2" />
-  </svg>
-)

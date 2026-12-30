@@ -1,8 +1,14 @@
 // =====================================================================
 // BankSafe AI — Application Router
 // ---------------------------------------------------------------------
-// Phase 1 routes only. Layouts provide navigation; protected routes
-// enforce frontend-only role checks (UI helpers, NOT security).
+// Uses React Router v6 nested layout routes so <Outlet /> in
+// CustomerLayout and AdminLayout renders the active page.
+//
+// SECURITY NOTE:
+// ProtectedRoute role checks are FRONTEND UI HELPERS ONLY — they are
+// NOT real authorization controls. Anyone can edit browser state or
+// localStorage. The Express backend (Phase 2) must verify every request
+// server-side using signed JWTs and database-backed roles.
 // =====================================================================
 
 import { Routes, Route, Navigate } from 'react-router-dom'
@@ -14,7 +20,7 @@ import {
   PublicOnlyRoute
 } from './components/ProtectedRoutes'
 
-// Login / Register pages
+// Public auth pages
 import { Login } from './pages/customer/Login'
 import { Register } from './pages/customer/Register'
 import { AdminLogin } from './pages/admin/AdminLogin'
@@ -26,23 +32,17 @@ import { Cards } from './pages/customer/Cards'
 import { AIAssistant } from './pages/customer/AIAssistant'
 import { Profile } from './pages/customer/Profile'
 
-// Admin portal pages
+// Administrator portal pages
 import { SecurityOverview } from './pages/admin/SecurityOverview'
 import { PolicyManagement } from './pages/admin/PolicyManagement'
 import { SecurityMonitoring } from './pages/admin/SecurityMonitoring'
 import { AISafetyEvaluation } from './pages/admin/AISafetyEvaluation'
 import { UserManagement } from './pages/admin/UserManagement'
 
-/* ------------------------------------------------------------------ */
-/* Router configuration                                               */
-/* ------------------------------------------------------------------ */
-
 export const AppRoutes = () => {
   return (
     <Routes>
-      {/* ---------- PUBLIC ROUTES ---------- */}
-
-      {/* Customer Login */}
+      {/* ---------- PUBLIC AUTH ROUTES ---------- */}
       <Route
         path="/login"
         element={
@@ -53,8 +53,6 @@ export const AppRoutes = () => {
           </PublicOnlyRoute>
         }
       />
-
-      {/* Customer Register */}
       <Route
         path="/register"
         element={
@@ -65,147 +63,61 @@ export const AppRoutes = () => {
           </PublicOnlyRoute>
         }
       />
-
-      {/* Admin Login */}
       <Route
         path="/admin/login"
         element={
           <PublicOnlyRoute>
-            <PublicLayout title="Administrator Portal" subtitle="Sign in to the admin portal">
+            <PublicLayout
+              title="Administrator Portal"
+              subtitle="Sign in with a demo administrator account"
+            >
               <AdminLogin />
             </PublicLayout>
           </PublicOnlyRoute>
         }
       />
 
-      {/* ---------- CUSTOMER PORTAL (frontend-protected) ---------- */}
-
-      {/* CustomerLayout wraps all customer portal pages */}
+      {/* ---------- CUSTOMER PORTAL (frontend-protected UI routes) ---------- */}
       <Route
-        path="/dashboard"
         element={
           <CustomerProtectedRoute>
-            <CustomerLayout>
-              <Dashboard />
-            </CustomerLayout>
+            <CustomerLayout />
           </CustomerProtectedRoute>
         }
-      />
+      >
+        <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/transactions" element={<Transactions />} />
+        <Route path="/cards" element={<Cards />} />
+        <Route path="/ai-assistant" element={<AIAssistant />} />
+        <Route path="/profile" element={<Profile />} />
+      </Route>
 
+      {/* ---------- ADMINISTRATOR PORTAL (frontend-protected UI routes) ---------- */}
       <Route
-        path="/transactions"
-        element={
-          <CustomerProtectedRoute>
-            <CustomerLayout>
-              <Transactions />
-            </CustomerLayout>
-          </CustomerProtectedRoute>
-        }
-      />
-
-      <Route
-        path="/cards"
-        element={
-          <CustomerProtectedRoute>
-            <CustomerLayout>
-              <Cards />
-            </CustomerLayout>
-          </CustomerProtectedRoute>
-        }
-      />
-
-      <Route
-        path="/ai-assistant"
-        element={
-          <CustomerProtectedRoute>
-            <CustomerLayout>
-              <AIAssistant />
-            </CustomerLayout>
-          </CustomerProtectedRoute>
-        }
-      />
-
-      <Route
-        path="/profile"
-        element={
-          <CustomerProtectedRoute>
-            <CustomerLayout>
-              <Profile />
-            </CustomerLayout>
-          </CustomerProtectedRoute>
-        }
-      />
-
-      {/* ---------- ADMINISTRATOR PORTAL (frontend-protected) ---------- */}
-
-      {/* AdminLayout wraps all admin portal pages */}
-      <Route
-        path="/admin/security"
         element={
           <AdminProtectedRoute>
-            <AdminLayout>
-              <SecurityOverview />
-            </AdminLayout>
+            <AdminLayout />
           </AdminProtectedRoute>
         }
-      />
+      >
+        <Route path="/admin/security" element={<SecurityOverview />} />
+        <Route path="/admin/policies" element={<PolicyManagement />} />
+        <Route path="/admin/monitoring" element={<SecurityMonitoring />} />
+        <Route path="/admin/evaluation" element={<AISafetyEvaluation />} />
+        <Route path="/admin/users" element={<UserManagement />} />
+      </Route>
 
-      <Route
-        path="/admin/policies"
-        element={
-          <AdminProtectedRoute>
-            <AdminLayout>
-              <PolicyManagement />
-            </AdminLayout>
-          </AdminProtectedRoute>
-        }
-      />
-
-      <Route
-        path="/admin/monitoring"
-        element={
-          <AdminProtectedRoute>
-            <AdminLayout>
-              <SecurityMonitoring />
-            </AdminLayout>
-          </AdminProtectedRoute>
-        }
-      />
-
-      <Route
-        path="/admin/evaluation"
-        element={
-          <AdminProtectedRoute>
-            <AdminLayout>
-              <AISafetyEvaluation />
-            </AdminLayout>
-          </AdminProtectedRoute>
-        }
-      />
-
-      <Route
-        path="/admin/users"
-        element={
-          <AdminProtectedRoute>
-            <AdminLayout>
-              <UserManagement />
-            </AdminLayout>
-          </AdminProtectedRoute>
-        }
-      />
-
-      {/* Redirects */}
+      {/* ---------- FALLBACK REDIRECTS ---------- */}
       <Route path="/" element={<Navigate to="/dashboard" replace />} />
       <Route path="*" element={<Navigate to="/login" replace />} />
     </Routes>
   )
 }
 
-// Root App component — wires providers and router.
-export const App = () => {
-  return (
-    <AuthProvider>
-      <AppRoutes />
-    </AuthProvider>
-  )
-}
+export const App = () => (
+  <AuthProvider>
+    <AppRoutes />
+  </AuthProvider>
+)
+
+export default App

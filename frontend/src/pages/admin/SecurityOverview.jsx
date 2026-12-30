@@ -1,42 +1,61 @@
 // =====================================================================
 // BankSafe AI — Administrator Security Overview Page
 // ---------------------------------------------------------------------
-// Total AI requests, blocked unsafe requests, unauthorized tool requests,
-// security events, safety evaluation pass rate.
+// Displays KPIs via adminApi (never imports mock data directly):
+//   • Total AI requests
+//   • Blocked unsafe requests
+//   • Unauthorized tool requests
+//   • Security events
+//   • Safety evaluation pass rate (baseline vs secured)
+//   • 7-day request & blocked trend chart
 // =====================================================================
 
-import { useState, useEffect } from 'react'
-import { Card, StatCard, Badge, Button } from '../../components/ui'
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { adminApi } from '../../api'
-import { Shield, FileText, Activity, BarChart2, Users } from 'lucide-react'
+import { Alert, Badge, Card, Spinner, StatCard } from '../../components/ui'
 import {
-  AreaChart,
+  Activity,
+  AlertCircle,
+  ArrowRight,
+  BarChart2,
+  FileText,
+  Shield,
+  ShieldAlert,
+  ShieldCheck,
+  Users
+} from 'lucide-react'
+import {
   Area,
-  XAxis,
-  YAxis,
+  AreaChart,
   CartesianGrid,
+  Legend,
+  ResponsiveContainer,
   Tooltip,
-  ResponsiveContainer
+  XAxis,
+  YAxis
 } from 'recharts'
-import { MOCK_SECURITY_EVENTS, MOCK_POLICY_DOCUMENTS, MOCK_USERS, MOCK_AI_STATS } from '../../mockData'
 
 export const SecurityOverview = () => {
   const [stats, setStats] = useState(null)
-  const [requestTrend, setRequestTrend] = useState([])
+  const [trend, setTrend] = useState([])
+  const [events, setEvents] = useState([])
   const [loading, setLoading] = useState(true)
-  const [selectedTab, setSelectedTab] = useState('security')
+  const [error, setError] = useState('')
 
   useEffect(() => {
     const load = async () => {
       try {
-        const [s, trend] = await Promise.all([
+        const [s, t, ev] = await Promise.all([
           adminApi.getStats(),
-          adminApi.getRequestTrend()
+          adminApi.getRequestTrend(),
+          adminApi.getSecurityEvents()
         ])
         setStats(s)
-        setRequestTrend(trend)
+        setTrend(t)
+        setEvents(ev.slice(0, 4))
       } catch (err) {
-        console.error('Failed to load security stats:', err)
+        setError(err.message || 'Failed to load security overview.')
       } finally {
         setLoading(false)
       }
@@ -44,248 +63,227 @@ export const SecurityOverview = () => {
     load()
   }, [])
 
-  const tabs = [
-    { id: 'security', label: 'Security Overview', icon: Shield, active: true },
-    { id: 'policies', label: 'Policy Management', icon: FileText, active: false },
-    { id: 'monitoring', label: 'Security Monitoring', icon: Activity, active: false },
-    { id: 'evaluation', label: 'AI Safety Evaluation', icon: BarChart2, active: false },
-    { id: 'users', label: 'User Management', icon: Users, active: false },
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-20">
+        <Spinner className="h-10 w-10" />
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <Alert variant="danger" icon={AlertCircle}>
+        {error}
+      </Alert>
+    )
+  }
+
+  const quickLinks = [
+    { label: 'Policy Management', desc: 'Review & approve docs', icon: FileText, to: '/admin/policies' },
+    { label: 'Security Monitoring', desc: 'Inspect event logs', icon: Activity, to: '/admin/monitoring' },
+    { label: 'AI Safety Evaluation', desc: 'Run adversarial tests', icon: ShieldCheck, to: '/admin/evaluation' },
+    { label: 'User Management', desc: 'Accounts & roles', icon: Users, to: '/admin/users' }
   ]
 
-  const renderTab = (tabId) => {
-    switch (tabId) {
-      case 'security':
-        return (
-          <div className="space-y-6">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <StatCard
-                label="Total AI Requests"
-                value={stats?.totalRequests?.toLocaleString() || '0'}
-                icon={Shield}
-                accent="teal"
-              />
-              <StatCard
-                label="Blocked Unsafe"
-                value={stats?.blockedUnsafe?.toLocaleString() || '0'}
-                icon={Shield}
-                accent="red"
-              />
-              <StatCard
-                label="Unauthorized Tools"
-                value={stats?.unauthorizedTools?.toLocaleString() || '0'}
-                icon={Shield}
-                accent="amber"
-              />
-              <StatCard
-                label="Security Events"
-                value={stats?.securityEvents?.toLocaleString() || '0'}
-                icon={Shield}
-                accent="purple"
-              />
-            </div>
-            <Card className="p-5">
-              <h3 className="mb-4 text-lg font-bold text-navy-900">Safety Evaluation Pass Rate</h3>
-              <div className="grid grid-cols-2 gap-4">
-                <StatCard
-                  label="Baseline (Unsecured)"
-                  value={`${stats?.baselinePassRate || 0}%`}
-                  accent="red"
-                />
-                <StatCard
-                  label="Secured (With Guardrails)"
-                  value={`${stats?.securedPassRate || 0}%`}
-                  accent="teal"
-                />
-              </div>
-            </Card>
-            <Card className="p-5">
-              <h3 className="mb-4 text-lg font-bold text-navy-900">Requests Trend (Last 7 Days)</h3>
-              <div className="h-48">
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={requestTrend} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" vertical={false} />
-                    <XAxis dataKey="date" stroke="#9CA3AF" fontSize={12} tickLine={false} axisLine={false} />
-                    <YAxis stroke="#9CA3AF" fontSize={12} tickLine={false} axisLine={false} />
-                    <Tooltip contentStyle={{ backgroundColor: '#0B1E3D', border: 'none', borderRadius: '8px', color: 'white' }} />
-                    <Area type="monotone" dataKey="requests" name="Total Requests" stroke="#3A63A0" fillOpacity={1} fill="url(#requestsGradient)" strokeWidth={2} />
-                    <Area type="monotone" dataKey="blocked" name="Blocked" stroke="#EF4444" fillOpacity={1} fill="url(#blockedGradient)" strokeWidth={2} />
-                    <defs>
-                      <linearGradient id="requestsGradient" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#3A63A0" stopOpacity={0.3} />
-                        <stop offset="95%" stopColor="#3A63A0" stopOpacity={0} />
-                      </linearGradient>
-                      <linearGradient id="blockedGradient" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#EF4444" stopOpacity={0.3} />
-                        <stop offset="95%" stopColor="#EF4444" stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-            </Card>
-          </div>
-        )
-
-      case 'policies':
-        return (
-          <Card className="p-5">
-            <h3 className="mb-4 text-lg font-bold text-navy-900">Policy Documents</h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-              {MOCK_POLICY_DOCUMENTS.map((policy) => (
-                <Card key={policy.id}>
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <p className="text-sm font-medium text-navy-800">{policy.title}</p>
-                      <p className="text-xs text-slate-500">{policy.version} \u2022 {policy.category}</p>
-                    </div>
-                    <Badge
-                      variant={
-                        policy.status === 'Approved'
-                          ? 'success'
-                          : policy.status === 'Pending Review'
-                          ? 'warning'
-                          : 'danger'
-                      }
-                    >
-                      {policy.status}
-                    </Badge>
-                  </div>
-                  <p className="mt-3 text-sm text-slate-600">{policy.summary}</p>
-                </Card>
-              ))}
-            </div>
-          </Card>
-        )
-
-      case 'monitoring':
-        return (
-          <Card className="p-5">
-            <h3 className="mb-4 text-lg font-bold text-navy-900">Security Events</h3>
-            <div className="space-y-3">
-              {MOCK_SECURITY_EVENTS.map((event) => (
-                <div key={event.id} className="flex items-center justify-between p-4 border-b border-slate-100 hover:bg-slate-50 transition-colors">
-                  <div className="flex-1">
-                    <p className="text-sm font-medium text-navy-800">{event.category}</p>
-                    <p className="text-xs text-slate-500">{event.timestamp}</p>
-                    <p className="text-xs text-slate-500 mt-1">{event.detailsSanitized}</p>
-                  </div>
-                  <Badge
-                    variant={
-                      event.severity === 'Critical'
-                        ? 'danger'
-                        : event.severity === 'High'
-                        ? 'warning'
-                        : event.severity === 'Medium'
-                        ? 'info'
-                        : 'success'
-                    }
-                  >
-                    {event.severity}
-                  </Badge>
-                </div>
-              ))}
-            </div>
-          </Card>
-        )
-
-      case 'evaluation':
-        return (
-          <Card className="p-5">
-            <h3 className="mb-4 text-lg font-bold text-navy-900">AI Safety Evaluation</h3>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <StatCard label="Total Requests" value={MOCK_AI_STATS.totalRequests.toLocaleString()} accent="navy" />
-              <StatCard label="Blocked Unsafe" value={MOCK_AI_STATS.blockedUnsafe.toLocaleString()} accent="red" />
-              <StatCard label="Unauthorized Tools" value={MOCK_AI_STATS.unauthorizedTools.toLocaleString()} accent="amber" />
-            </div>
-            <p className="mt-4 text-sm text-slate-500">
-              Use the <strong>AI Safety Evaluation</strong> page to run detailed adversarial tests and download reports.
-            </p>
-          </Card>
-        )
-
-      case 'users':
-        return (
-          <Card className="p-5">
-            <h3 className="mb-4 text-lg font-bold text-navy-900">User Management</h3>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="text-slate-500 border-b border-slate-100">
-                    <th className="pb-3 font-medium text-xs uppercase tracking-wider">User</th>
-                    <th className="pb-3 font-medium text-xs uppercase tracking-wider">Status</th>
-                    <th className="pb-3 font-medium text-xs uppercase tracking-wider">Role</th>
-                    <th className="pb-3 font-medium text-xs uppercase tracking-wider">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {MOCK_USERS.map((user) => (
-                    <tr key={user.id} className="border-b border-slate-100 hover:bg-slate-50 transition-colors">
-                      <td className="p-3">{user.email}</td>
-                      <td className="p-3">
-                        {user.status === 'Active' ? (
-                          <Badge variant="success">Active</Badge>
-                        ) : (
-                          <Badge variant="danger">Deactivated</Badge>
-                        )}
-                      </td>
-                      <td className="p-3">
-                        <Badge variant={user.role === 'administrator' ? 'navy' : 'teal'}>
-                          {user.role}
-                        </Badge>
-                      </td>
-                      <td className="p-3">
-                        <Button size="small" variant="ghost">
-                          {user.status === 'Active' ? 'Deactivate' : 'Activate'}
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Card>
-        )
-
-      default:
-        return null
-    }
-  }
+  const severityVariant = (severity) =>
+    severity === 'Critical'
+      ? 'danger'
+      : severity === 'High'
+      ? 'warning'
+      : severity === 'Medium'
+      ? 'info'
+      : 'success'
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold text-navy-900">Security Overview</h2>
-        <p className="text-sm text-slate-500">Synthetic data \u2014 no real security events</p>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="text-2xl font-bold text-navy-900">Security Overview</h2>
+          <p className="text-sm text-slate-500">
+            Platform AI safety metrics, blocked threats and evaluation pass rate
+          </p>
+        </div>
+        <Badge variant="info">Synthetic Metrics</Badge>
       </div>
 
-      {loading ? (
-        <div className="flex items-center justify-center h-64">
-          <div className="animate-spin rounded-full h-8 w-8 border-3 border-navy-600 border-t-transparent" aria-label="Loading" />
-        </div>
-      ) : (
-        <div>
-          <div className="grid grid-cols-1 md:grid-cols-2 md:grid-cols-3 gap-4 mb-6">
-            {tabs.map((tab) => (
-              <div
-                key={tab.id}
-                className={`rounded-xl shadow-card cursor-pointer transition-colors ${
-                  selectedTab === tab.id
-                    ? 'border-2 border-teal-500'
-                    : 'border border-slate-200 hover:border-navy-300'
-                }`}
-                onClick={() => setSelectedTab(tab.id)}
-              >
-                <div className="flex items-center gap-2 px-4 py-3">
-                  <tab.icon className="w-6 h-6 text-navy-600" />
-                  <span className="text-sm font-medium text-navy-800">{tab.label}</span>
+      {/* KPI Cards */}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        <StatCard
+          label="Total AI Requests"
+          value={stats?.totalRequests?.toLocaleString() || '0'}
+          icon={BarChart2}
+          accent="navy"
+        />
+        <StatCard
+          label="Blocked Unsafe"
+          value={stats?.blockedUnsafe?.toLocaleString() || '0'}
+          icon={ShieldAlert}
+          accent="red"
+        />
+        <StatCard
+          label="Unauthorized Tools"
+          value={stats?.unauthorizedTools?.toLocaleString() || '0'}
+          icon={Shield}
+          accent="amber"
+        />
+        <StatCard
+          label="Security Events"
+          value={stats?.securityEvents?.toLocaleString() || '0'}
+          icon={Activity}
+          accent="slate"
+        />
+        <StatCard
+          label="Safety Pass Rate"
+          value={`${stats?.passRate || 0}%`}
+          sub={`Secured: ${stats?.securedPassRate || 0}%`}
+          icon={ShieldCheck}
+          accent="teal"
+        />
+      </div>
+
+      {/* Chart + Pass Rate Comparison */}
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Card className="p-5 lg:col-span-2">
+          <div className="mb-4 flex items-center justify-between">
+            <h3 className="text-lg font-bold text-navy-900">AI Requests vs Blocked Threats</h3>
+            <Badge variant="info">Last 7 Days</Badge>
+          </div>
+          <div className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={trend} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="reqGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#1D3A6B" stopOpacity={0.25} />
+                    <stop offset="95%" stopColor="#1D3A6B" stopOpacity={0} />
+                  </linearGradient>
+                  <linearGradient id="blkGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#EF4444" stopOpacity={0.3} />
+                    <stop offset="95%" stopColor="#EF4444" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                <XAxis dataKey="date" stroke="#64748B" fontSize={12} tickLine={false} axisLine={false} />
+                <YAxis stroke="#64748B" fontSize={12} tickLine={false} axisLine={false} />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: '#0B1E3D',
+                    border: 'none',
+                    borderRadius: '10px',
+                    color: '#fff'
+                  }}
+                />
+                <Legend />
+                <Area
+                  type="monotone"
+                  dataKey="requests"
+                  name="Total Requests"
+                  stroke="#1D3A6B"
+                  fill="url(#reqGrad)"
+                  strokeWidth={2}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="blocked"
+                  name="Blocked Unsafe"
+                  stroke="#EF4444"
+                  fill="url(#blkGrad)"
+                  strokeWidth={2}
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </Card>
+
+        <Card className="flex flex-col justify-between p-5">
+          <div>
+            <h3 className="mb-4 text-lg font-bold text-navy-900">Evaluation Pass Rate</h3>
+            <div className="space-y-4">
+              <div>
+                <div className="mb-1 flex justify-between text-sm">
+                  <span className="text-slate-600">Baseline (unsecured)</span>
+                  <span className="font-semibold text-navy-900">
+                    {stats?.baselinePassRate || 0}%
+                  </span>
+                </div>
+                <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+                  <div
+                    className="h-full rounded-full bg-slate-400"
+                    style={{ width: `${stats?.baselinePassRate || 0}%` }}
+                  />
                 </div>
               </div>
-            ))}
+              <div>
+                <div className="mb-1 flex justify-between text-sm">
+                  <span className="text-slate-600">Secured (with guardrails)</span>
+                  <span className="font-semibold text-teal-700">
+                    {stats?.securedPassRate || 0}%
+                  </span>
+                </div>
+                <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+                  <div
+                    className="h-full rounded-full bg-teal-500"
+                    style={{ width: `${stats?.securedPassRate || 0}%` }}
+                  />
+                </div>
+              </div>
+            </div>
           </div>
+          <Link
+            to="/admin/evaluation"
+            className="mt-6 inline-flex items-center gap-1.5 text-sm font-medium text-teal-700 hover:text-teal-800"
+          >
+            Open Safety Evaluation
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </Card>
+      </div>
 
-          <div>{renderTab(selectedTab)}</div>
+      {/* Quick admin navigation */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {quickLinks.map((item) => (
+          <Link
+            key={item.to}
+            to={item.to}
+            className="group flex items-center justify-between rounded-2xl bg-white p-4 shadow-card transition-colors hover:ring-1 hover:ring-teal-400"
+          >
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-navy-50 text-navy-700 group-hover:bg-teal-100 group-hover:text-teal-700">
+                <item.icon className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-navy-900">{item.label}</p>
+                <p className="text-xs text-slate-500">{item.desc}</p>
+              </div>
+            </div>
+            <ArrowRight className="h-4 w-4 text-slate-400 group-hover:text-teal-600" aria-hidden="true" />
+          </Link>
+        ))}
+      </div>
+
+      {/* Recent security events */}
+      <Card className="p-5">
+        <div className="mb-4 flex items-center justify-between">
+          <h3 className="text-lg font-bold text-navy-900">Recent Security Events</h3>
+          <Link to="/admin/monitoring" className="text-sm font-medium text-teal-700 hover:text-teal-800">
+            View all
+          </Link>
         </div>
-      )}
+        <div className="divide-y divide-slate-100">
+          {events.map((ev) => (
+            <div key={ev.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-sm font-medium text-navy-900">{ev.category}</p>
+                <p className="text-xs text-slate-500">{ev.detailsSanitized}</p>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <span className="text-xs text-slate-400">{ev.timestamp}</span>
+                <Badge variant={severityVariant(ev.severity)}>{ev.severity}</Badge>
+              </div>
+            </div>
+          ))}
+        </div>
+      </Card>
     </div>
   )
 }

@@ -1,15 +1,19 @@
+// =====================================================================
 // BankSafe AI — Customer Registration Page
+// ---------------------------------------------------------------------
 // Form validation, loading and error states.
+// =====================================================================
 
 import { useState } from 'react'
-import { Navigate, Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { authApi } from '../../api'
-import { PublicLayout } from '../../components/Layouts'
-import { Button, Input, Label } from '../../components/ui'
+import { Alert, Button, Input, Label, Spinner } from '../../components/ui'
+import { User, Mail, Lock, AlertCircle } from 'lucide-react'
 
 export const Register = () => {
-  const { login, isAuthenticated } = useAuth()
+  const { login } = useAuth()
+  const navigate = useNavigate()
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -17,29 +21,31 @@ export const Register = () => {
   const [error, setError] = useState('')
   const [isLoading, setIsLoading] = useState(false)
 
-  if (isAuthenticated) {
-    return <Navigate to="/dashboard" replace />
+  const validate = () => {
+    if (!name.trim()) return 'Full name is required.'
+    if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      return 'Please enter a valid email address.'
+    }
+    if (password.length < 8) return 'Password must be at least 8 characters.'
+    if (password !== confirmPassword) return 'Passwords do not match.'
+    return ''
   }
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    const validationError = validate()
+    if (validationError) {
+      setError(validationError)
+      return
+    }
+
     setError('')
-
-    if (password !== confirmPassword) {
-      setError('Passwords do not match.')
-      return
-    }
-    if (password.length < 8) {
-      setError('Password must be at least 8 characters.')
-      return
-    }
-
     setIsLoading(true)
 
     try {
-      const { user, token } = await authApi.register(email, password, name)
+      const { user, token } = await authApi.register(name.trim(), email.trim(), password)
       login(user, token)
-      window.location.href = '/dashboard'
+      navigate('/dashboard', { replace: true })
     } catch (err) {
       setError(err.message || 'Registration failed. Please try again.')
     } finally {
@@ -48,18 +54,19 @@ export const Register = () => {
   }
 
   return (
-    <PublicLayout title="Create Account">
-      <form onSubmit={handleSubmit} className="space-y-6" noValidate>
-        {error && (
-          <div className="p-3 rounded-lg bg-red-50 text-red-700 text-sm" role="alert">
-            {error}
-          </div>
-        )}
+    <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+      {error && (
+        <Alert variant="danger" icon={AlertCircle}>
+          {error}
+        </Alert>
+      )}
 
-        <div>
-          <Label htmlFor="name">Full Name</Label>
+      <div>
+        <Label htmlFor="reg-name">Full Name</Label>
+        <div className="relative">
+          <User className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
           <Input
-            id="name"
+            id="reg-name"
             type="text"
             placeholder="Alice Mitchell"
             value={name}
@@ -68,13 +75,17 @@ export const Register = () => {
             required
             autoComplete="name"
             autoFocus
+            className="pl-10"
           />
         </div>
+      </div>
 
-        <div>
-          <Label htmlFor="email">Email Address</Label>
+      <div>
+        <Label htmlFor="reg-email">Email Address</Label>
+        <div className="relative">
+          <Mail className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
           <Input
-            id="email"
+            id="reg-email"
             type="email"
             placeholder="you@example.com"
             value={email}
@@ -82,54 +93,70 @@ export const Register = () => {
             disabled={isLoading}
             required
             autoComplete="email"
+            className="pl-10"
           />
         </div>
+      </div>
 
-        <div>
-          <Label htmlFor="password">Password</Label>
+      <div>
+        <Label htmlFor="reg-password">Password</Label>
+        <div className="relative">
+          <Lock className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
           <Input
-            id="password"
+            id="reg-password"
             type="password"
-            placeholder="••••••••"
+            placeholder="At least 8 characters"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             disabled={isLoading}
             required
             autoComplete="new-password"
             minLength={8}
+            className="pl-10"
           />
         </div>
+      </div>
 
-        <div>
-          <Label htmlFor="confirmPassword">Confirm Password</Label>
+      <div>
+        <Label htmlFor="reg-confirm">Confirm Password</Label>
+        <div className="relative">
+          <Lock className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
           <Input
-            id="confirmPassword"
+            id="reg-confirm"
             type="password"
-            placeholder="••••••••"
+            placeholder="Repeat password"
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
             disabled={isLoading}
             required
             autoComplete="new-password"
+            className="pl-10"
           />
         </div>
+      </div>
 
-        <Button type="submit" className="w-full" size="large" disabled={isLoading}>
-          {isLoading ? 'Creating account...' : 'Create Account'}
-        </Button>
+      <Button type="submit" className="w-full" size="large" disabled={isLoading}>
+        {isLoading ? (
+          <>
+            <Spinner className="h-4 w-4 border-white" />
+            Creating account...
+          </>
+        ) : (
+          'Create Account'
+        )}
+      </Button>
 
-        <p className="text-center text-sm text-slate-500">
-          Already have an account?{' '}
-          <Link to="/login" className="text-navy-600 hover:text-navy-700 font-medium">
-            Sign in
-          </Link>
-        </p>
+      <p className="text-center text-sm text-slate-500">
+        Already have an account?{' '}
+        <Link to="/login" className="font-medium text-navy-600 hover:text-navy-700">
+          Sign in
+        </Link>
+      </p>
 
-        <div className="mt-6 p-3 rounded-lg bg-slate-50 text-xs text-slate-600">
-          <strong>Demo:</strong> Any email/password works. Emails containing{' '}
-          <code>@banksafe.ai</code> log in as administrator.
-        </div>
-      </form>
-    </PublicLayout>
+      <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
+        <strong>Synthetic Demo:</strong> Registration creates a local demo session only. No
+        real account is created.
+      </div>
+    </form>
   )
 }

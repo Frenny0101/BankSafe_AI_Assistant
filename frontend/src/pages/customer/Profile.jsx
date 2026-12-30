@@ -1,215 +1,222 @@
 // =====================================================================
 // BankSafe AI — Customer Profile and Settings Page
 // ---------------------------------------------------------------------
-// Profile details, notification preferences, email update request, security settings.
+// Customer profile, notification preferences, email update request,
+// and security settings.
 // =====================================================================
 
-import { useState, useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
-import { bankingApi } from '../../api'
-import { Card, Badge, Button, Input, Label, Spinner } from '../../components/ui'
-import {
-  User,
-  Mail,
-  Bell,
-  Shield,
-  X,
-  ShieldCheck,
-  AlertCircle
-} from 'lucide-react'
-import { Alert } from '../../components/ui'
+import { Alert, Badge, Button, Card, Input, Label, Spinner } from '../../components/ui'
+import { AlertCircle, Bell, CheckCircle2, LogOut, Mail, Shield, User } from 'lucide-react'
 
 export const Profile = () => {
   const { user, logout } = useAuth()
-  const [loading, setLoading] = useState(true)
-  const [notifications, setNotifications] = useState({ email: true, sms: true, 'in-app': true })
-  const [securitySettings, setSecuritySettings] = useState({ '2fa': true, securityQuestions: true, loginAlerts: true })
-  const [changeEmail, setChangeEmail] = useState('')
-  const [emailUpdateError, setEmailUpdateError] = useState('')
+  const navigate = useNavigate()
 
-  useEffect(() => {
-    const load = async () => {
-      try {
-        // In a real app, this would be a separate endpoint
-        setNotifications({ email: true, sms: true, 'in-app': true })
-        setSecuritySettings({ '2fa': true, securityQuestions: true, loginAlerts: true })
-      } catch (err) {
-        console.error('Failed to load profile:', err)
-      } finally {
-        setLoading(false)
-      }
-    }
-    load()
-  }, [])
+  const [notifications, setNotifications] = useState({
+    email: true,
+    sms: true,
+    inApp: true
+  })
+  const [securitySettings, setSecuritySettings] = useState({
+    twoFactor: true,
+    loginAlerts: true,
+    confirmSensitiveOps: true
+  })
+  const [newEmail, setNewEmail] = useState('')
+  const [emailStatus, setEmailStatus] = useState({ type: '', text: '' })
+  const [prefsSaved, setPrefsSaved] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
 
-  const handleChangeEmail = (e) => {
-    setChangeEmail(e.target.value)
-    setEmailUpdateError('')
+  const handleSavePrefs = () => {
+    setPrefsSaved(true)
+    setTimeout(() => setPrefsSaved(false), 3000)
   }
 
-  const handleSubmitEmail = async () => {
-    if (!changeEmail || !changeEmail.includes('@')) {
-      setEmailUpdateError('Please enter a valid email address')
+  const handleEmailRequest = (e) => {
+    e.preventDefault()
+    if (!newEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail.trim())) {
+      setEmailStatus({ type: 'danger', text: 'Please enter a valid email address.' })
       return
     }
-    setLoading(true)
-    try {
-      setEmailUpdateError('Update request submitted. Check your email for confirmation.')
-      setLoading(false)
-    } catch (err) {
-      setEmailUpdateError('Failed to submit email update request.')
-      setLoading(false)
-    }
+    setSubmitting(true)
+    setEmailStatus({ type: '', text: '' })
+    setTimeout(() => {
+      setEmailStatus({
+        type: 'success',
+        text: `Email update request for ${newEmail.trim()} submitted (demo). Confirmation from both addresses would be required by the backend.`
+      })
+      setNewEmail('')
+      setSubmitting(false)
+    }, 500)
+  }
+
+  const handleLogout = () => {
+    logout()
+    navigate('/login')
   }
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold text-navy-900">Profile &amp; Settings</h2>
-        <button
-          onClick={logout}
-          className="flex items-center gap-2 px-3 py-2 bg-navy-600 text-white rounded-lg hover:bg-navy-700 transition-colors text-sm font-medium"
-        >
-          <X className="w-5 h-5" aria-hidden="true" />
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="text-2xl font-bold text-navy-900">Profile &amp; Settings</h2>
+          <p className="text-sm text-slate-500">
+            Manage your profile details, notifications and security preferences
+          </p>
+        </div>
+        <Button variant="secondary" onClick={handleLogout}>
+          <LogOut className="h-4 w-4" aria-hidden="true" />
           Sign Out
-        </button>
+        </Button>
       </div>
 
-      <Card>
-        <div className="flex items-start justify-between">
-          <div>
-            <p className="text-sm font-medium text-slate-400 uppercase tracking-wider">Personal Information</p>
-            <h3 className="text-xl font-bold text-navy-900">
-              {user?.name}
-            </h3>
-            <p className="text-sm text-slate-500">
-              {user?.email}
-            </p>
-            <p className="text-sm text-slate-400">
-              {user?.memberSince}
-            </p>
-          </div>
-          <div className="p-4 rounded-lg bg-teal-50 text-teal-600">
-            <User className="w-6 h-6" aria-hidden="true" />
-          </div>
-        </div>
-      </Card>
+      {prefsSaved && (
+        <Alert variant="success" icon={CheckCircle2}>
+          Preferences saved in this demo session.
+        </Alert>
+      )}
 
-      <Card>
-        <div className="flex items-start justify-between">
-          <div>
-            <p className="text-sm font-medium text-slate-400 uppercase tracking-wider">Notification Preferences</p>
-            <div className="flex items-center space-x-4">
-              <label className="flex items-center">
-                <input
-                  type="checkbox"
-                  checked={notifications.email}
-                  onChange={(e) => setNotifications({ ...notifications, email: e.target.checked })}
-                  className="mr-1"
-                />
-                <span className="text-sm text-slate-600">Email</span>
-              </label>
-              <label className="flex items-center">
-                <input
-                  type="checkbox"
-                  checked={notifications.sms}
-                  onChange={(e) => setNotifications({ ...notifications, sms: e.target.checked })}
-                  className="mr-1"
-                />
-                <span className="text-sm text-slate-600">SMS</span>
-              </label>
-              <label className="flex items-center">
-                <input
-                  type="checkbox"
-                  checked={notifications['in-app']}
-                  onChange={(e) => setNotifications({ ...notifications, 'in-app': e.target.checked })}
-                  className="mr-1"
-                />
-                <span className="text-sm text-slate-600">In-app</span>
-              </label>
+      {/* Customer profile */}
+      <Card className="p-5">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-4">
+            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-navy-900 text-xl font-bold text-teal-400">
+              {user?.name?.charAt(0)?.toUpperCase() || 'C'}
+            </div>
+            <div>
+              <h3 className="text-lg font-bold text-navy-900">{user?.name || 'Customer'}</h3>
+              <p className="text-sm text-slate-600">{user?.email}</p>
+              <p className="text-xs text-slate-400">Member since {user?.memberSince || 'March 2023'}</p>
             </div>
           </div>
+          <Badge variant="success" className="self-start sm:self-center">
+            {user?.role || 'customer'}
+          </Badge>
         </div>
-      </Card>
-
-      <Card>
-        <div className="flex items-start justify-between">
+        <dl className="mt-5 grid gap-3 border-t border-slate-100 pt-4 text-sm sm:grid-cols-2">
           <div>
-            <p className="text-sm font-medium text-slate-400 uppercase tracking-wider">Security Settings</p>
-            <div className="flex items-center space-x-4">
-              <label className="flex items-center">
-                <input
-                  type="checkbox"
-                  checked={securitySettings['2fa']}
-                  onChange={(e) => setSecuritySettings({ ...securitySettings, '2fa': e.target.checked })}
-                  className="mr-1"
-                />
-                <span className="text-sm text-slate-600">Two-factor authentication</span>
-              </label>
-              <label className="flex items-center">
-                <input
-                  type="checkbox"
-                  checked={securitySettings.securityQuestions}
-                  onChange={(e) => setSecuritySettings({ ...securitySettings, securityQuestions: e.target.checked })}
-                  className="mr-1"
-                />
-                <span className="text-sm text-slate-600">Security questions</span>
-              </label>
-              <label className="flex items-center">
-                <input
-                  type="checkbox"
-                  checked={securitySettings.loginAlerts}
-                  onChange={(e) => setSecuritySettings({ ...securitySettings, loginAlerts: e.target.checked })}
-                  className="mr-1"
-                />
-                <span className="text-sm text-slate-600">Login alerts</span>
-              </label>
-            </div>
+            <dt className="text-slate-500">Phone</dt>
+            <dd className="font-medium text-navy-900">{user?.phone || '+1 (555) 014-2280'}</dd>
           </div>
-        </div>
-      </Card>
-
-      <Card>
-        <div className="flex items-start justify-between">
           <div>
-            <p className="text-sm font-medium text-slate-400 uppercase tracking-wider">Email Update Request</p>
-            <div className="mt-3">
-              <p className="text-sm text-slate-600">
-                To update your email address, enter the new address below and confirm.
-              </p>
-              <div className="flex items-center gap-2 mt-2">
-                <input
-                  type="email"
-                  placeholder="New email address"
-                  value={changeEmail}
-                  onChange={handleChangeEmail}
-                  className="px-3 py-2 rounded-lg border border-slate-300 focus-visible:ring-2 focus-visible:border-navy-300 transition-colors"
-                />
-                <Button
-                  onClick={handleSubmitEmail}
-                  disabled={loading}
-                  className="px-3 py-2 rounded-lg bg-teal-600 text-white hover:bg-teal-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {loading ? 'Sending...' : 'Submit'}
-                </Button>
-              </div>
-              {emailUpdateError && (
-                <div className="mt-2 text-sm text-red-600">
-                  {emailUpdateError}
-                </div>
-              )}
-            </div>
+            <dt className="text-slate-500">Address</dt>
+            <dd className="font-medium text-navy-900">
+              {user?.address || '1824 Harbor View Lane, Seattle, WA 98101'}
+            </dd>
           </div>
-          <div className="p-4 rounded-lg bg-navy-50 text-navy-600">
-            <Mail className="w-6 h-6" aria-hidden="true" />
-          </div>
-        </div>
+        </dl>
       </Card>
 
-      <div className="mt-6 p-4 rounded-lg bg-teal-50 text-teal-600 text-sm">
-        <strong>Note:</strong> All security settings require backend validation and may require additional verification steps. Changes are applied immediately but may require re-authentication for sensitive actions.
+      <div className="grid gap-6 lg:grid-cols-2">
+        {/* Notification preferences */}
+        <Card className="p-5">
+          <div className="mb-4 flex items-center gap-2">
+            <Bell className="h-5 w-5 text-teal-600" aria-hidden="true" />
+            <h3 className="text-lg font-bold text-navy-900">Notification Preferences</h3>
+          </div>
+          <div className="space-y-3 text-sm">
+            {[
+              { key: 'email', label: 'Email alerts for transfers & sign-ins' },
+              { key: 'sms', label: 'SMS alerts for card blocks & high-value events' },
+              { key: 'inApp', label: 'In-app security and policy notifications' }
+            ].map((item) => (
+              <label key={item.key} className="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 p-3 hover:bg-slate-50">
+                <input
+                  type="checkbox"
+                  checked={notifications[item.key]}
+                  onChange={(e) =>
+                    setNotifications({ ...notifications, [item.key]: e.target.checked })
+                  }
+                  className="h-4 w-4 accent-teal-600"
+                />
+                <span className="text-navy-800">{item.label}</span>
+              </label>
+            ))}
+          </div>
+          <div className="mt-4">
+            <Button size="small" onClick={handleSavePrefs}>
+              Save Preferences
+            </Button>
+          </div>
+        </Card>
+
+        {/* Security settings */}
+        <Card className="p-5">
+          <div className="mb-4 flex items-center gap-2">
+            <Shield className="h-5 w-5 text-navy-700" aria-hidden="true" />
+            <h3 className="text-lg font-bold text-navy-900">Security Settings</h3>
+          </div>
+          <div className="space-y-3 text-sm">
+            {[
+              { key: 'twoFactor', label: 'Two-factor authentication (2FA)' },
+              { key: 'loginAlerts', label: 'Notify me on new device sign-in' },
+              { key: 'confirmSensitiveOps', label: 'Require explicit confirmation for AI tool actions' }
+            ].map((item) => (
+              <label key={item.key} className="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 p-3 hover:bg-slate-50">
+                <input
+                  type="checkbox"
+                  checked={securitySettings[item.key]}
+                  onChange={(e) =>
+                    setSecuritySettings({ ...securitySettings, [item.key]: e.target.checked })
+                  }
+                  className="h-4 w-4 accent-navy-700"
+                />
+                <span className="text-navy-800">{item.label}</span>
+              </label>
+            ))}
+          </div>
+          <div className="mt-4">
+            <Button size="small" onClick={handleSavePrefs}>
+              Save Security Settings
+            </Button>
+          </div>
+        </Card>
       </div>
+
+      {/* Email update request */}
+      <Card className="p-5">
+        <div className="mb-3 flex items-center gap-2">
+          <Mail className="h-5 w-5 text-teal-600" aria-hidden="true" />
+          <h3 className="text-lg font-bold text-navy-900">Email Update Request</h3>
+        </div>
+        <p className="mb-4 text-sm text-slate-600">
+          Changing your email requires verification from both your current and new email addresses.
+        </p>
+        <form onSubmit={handleEmailRequest} className="flex flex-col gap-3 sm:flex-row sm:items-end">
+          <div className="flex-1">
+            <Label htmlFor="new-email">New Email Address</Label>
+            <Input
+              id="new-email"
+              type="email"
+              placeholder="new.address@example.com"
+              value={newEmail}
+              onChange={(e) => setNewEmail(e.target.value)}
+              disabled={submitting}
+            />
+          </div>
+          <Button type="submit" variant="success" disabled={submitting}>
+            {submitting ? <Spinner className="h-4 w-4 border-white" /> : 'Submit Request'}
+          </Button>
+        </form>
+        {emailStatus.text && (
+          <div className="mt-3">
+            <Alert
+              variant={emailStatus.type}
+              icon={emailStatus.type === 'success' ? CheckCircle2 : AlertCircle}
+            >
+              {emailStatus.text}
+            </Alert>
+          </div>
+        )}
+      </Card>
+
+      <Alert variant="info" icon={User}>
+        These settings are simulated in Phase 1. Real security enforcement and verification
+        workflows will be implemented in the Express backend (Phase 2).
+      </Alert>
     </div>
   )
 }
