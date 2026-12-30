@@ -20,6 +20,7 @@ import {
   getCsrfCookieOptions
 } from '../services/csrfService.js'
 import { hashPassword, verifyPassword } from '../services/passwordService.js'
+import { provisionStarterAccountForUser } from '../services/onboardingService.js'
 import {
   AUTH_COOKIE_NAME,
   getAuthCookieOptions,
@@ -74,6 +75,10 @@ export const register = async (req, res, next) => {
       role: 'customer',
       isActive: true
     })
+
+    // In local development, provision a synthetic INR starter account & masked card
+    // so new customers can immediately explore cards, dashboard, and transfers.
+    await provisionStarterAccountForUser(user._id)
 
     const { csrfToken } = issueSessionCookies(res, user)
 
