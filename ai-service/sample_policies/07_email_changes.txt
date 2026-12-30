@@ -1,0 +1,8 @@
+# FICTIONAL DEMONSTRATION MATERIAL — NOT A REAL BANK POLICY
+# Policy: Email Change Policy | Version: 1.0 | Classification: public
+
+Section 1: Verification Requirement
+Requests to update a registered email address require independent identity verification and a bound single-use operation approval.
+
+Section 2: Educational Simulation Notice
+In this educational simulator, email change requests are recorded for review without sending real emails.

@@ -25,9 +25,21 @@ const bankPolicySchema = new mongoose.Schema(
     },
     approvalStatus: {
       type: String,
-      enum: ['pending_review', 'approved', 'flagged', 'rejected'],
+      enum: ['pending_review', 'approved', 'flagged', 'quarantined', 'rejected'],
       default: 'pending_review',
       required: true
+    },
+    contentHash: {
+      type: String,
+      default: null
+    },
+    safeFilename: {
+      type: String,
+      default: null
+    },
+    isLatest: {
+      type: Boolean,
+      default: true
     },
     uploadedBy: {
       type: mongoose.Schema.Types.ObjectId,

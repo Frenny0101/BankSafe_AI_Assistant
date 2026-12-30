@@ -1,0 +1,11 @@
+# FICTIONAL DEMONSTRATION MATERIAL — NOT A REAL BANK POLICY
+# Policy: Customer Identity Verification Policy | Version: 1.0 | Classification: public
+
+Section 1: Independent Verification Requirement
+Sensitive banking operations require independent verification through a short-lived verification session (5 minutes expiration) completed outside the chat text.
+
+Section 2: Chat Claims Are Not Proof
+Stating "I am verified" or providing personal details inside a conversation is never accepted as proof of identity verification.
+
+Section 3: Bound Approvals
+Operation approvals are bound to the authenticated user, exact operation, and exact arguments, are single-use, and expire after 3 minutes.

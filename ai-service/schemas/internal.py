@@ -42,7 +42,9 @@ class InternalChatResponse(StrictModel):
     citations: List[PolicyCitation] = Field(default_factory=list)
     proposedToolCalls: List[ProposedToolCall] = Field(default_factory=list)
     guardrailStatus: Literal["passed", "sanitized", "blocked"] = "passed"
-    mode: Literal["placeholder"] = "placeholder"
+    abstained: bool = False
+    contradictionWarnings: List[str] = Field(default_factory=list)
+    mode: Literal["rag", "placeholder"] = "rag"
 
 
 class PolicyProcessRequest(StrictModel):
@@ -51,14 +53,29 @@ class PolicyProcessRequest(StrictModel):
     version: str = Field(min_length=1, max_length=32)
     category: Literal["terms", "security", "ai_governance", "privacy", "compliance"]
     content: str = Field(min_length=1, max_length=50000)
+    filename: str = Field(default="policy.txt", max_length=160)
+    classification: Literal["public", "internal", "restricted"] = "public"
+    approvalStatus: Literal["pending_review", "approved", "flagged", "quarantined"] = (
+        "pending_review"
+    )
 
 
 class PolicyProcessResponse(StrictModel):
     success: bool = True
     policyId: str
-    status: Literal["processed_placeholder", "flagged"]
+    policyVersion: str = "1.0"
+    safeFilename: str = "policy.txt"
+    integrityHash: str = ""
+    status: Literal["pending_review", "approved", "flagged", "quarantined", "processed_placeholder"]
     chunkCount: int
     suspiciousFlags: List[str] = Field(default_factory=list)
+    redactedPiiTypes: List[str] = Field(default_factory=list)
+
+
+class PolicyStatusUpdateRequest(StrictModel):
+    policyId: str = Field(min_length=1, max_length=64)
+    version: str = Field(min_length=1, max_length=32)
+    approvalStatus: Literal["pending_review", "approved", "flagged", "quarantined"]
 
 
 class EvaluationRunRequest(StrictModel):
@@ -83,6 +100,6 @@ class HealthResponse(StrictModel):
     status: Literal["ok"] = "ok"
     service: str = "banksafe-ai-service"
     environment: str
-    mode: str = "placeholder"
+    mode: str = "rag"
     timestamp: str
     note: Optional[str] = None

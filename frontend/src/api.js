@@ -394,34 +394,34 @@ export const adminApi = {
     await delay(250)
     return clone(MOCK_REQUESTS_TREND)
   },
+  // Connected to real Express backend: GET /api/admin/policies
   getPolicies: async () => {
-    await delay(250)
-    return clone(policiesStore)
+    const { data } = await api.get('/admin/policies')
+    return data.policies || []
   },
-  uploadPolicy: async ({ title, version, category }) => {
-    await delay(600)
-    if (!title || !version || !category) {
-      throw new Error('Title, version and category are required.')
-    }
-    const newPolicy = {
-      id: 'pol-' + Date.now(),
+  // Connected to real Express backend: POST /api/admin/policies
+  uploadPolicy: async ({ title, version, category, content }) => {
+    const { data } = await api.post('/admin/policies', {
       title,
       version,
-      status: 'Pending Review',
-      uploadedAt: new Date().toISOString().slice(0, 10),
-      uploadedBy: 'Administrator (demo)',
-      category,
-      summary: 'Uploaded in the demo — pending automated screening and manual review.'
-    }
-    policiesStore.unshift(newPolicy)
-    return clone(newPolicy)
+      category: ['terms', 'security', 'ai_governance', 'privacy', 'compliance'].includes(
+        String(category).toLowerCase()
+      )
+        ? String(category).toLowerCase()
+        : 'security',
+      content:
+        content && content.trim().length >= 10
+          ? content.trim()
+          : `Policy document draft for ${title} (${version}). Pending review.`
+    })
+    return data.policy
   },
+  // Connected to real Express backend: PATCH /api/admin/policies/:id/review
   reviewPolicy: async (policyId, decision) => {
-    await delay(500)
-    const policy = policiesStore.find((p) => p.id === policyId)
-    if (!policy) throw new Error('Policy not found.')
-    policy.status = decision === 'approve' ? 'Approved' : 'Pending Review'
-    return clone(policy)
+    const { data } = await api.patch(`/admin/policies/${policyId}/review`, {
+      decision
+    })
+    return data.policy
   },
   getSecurityEvents: async () => {
     await delay(250)

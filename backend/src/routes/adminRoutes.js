@@ -1,10 +1,17 @@
 import { Router } from 'express'
 import { listUsers, updateUser } from '../controllers/adminController.js'
+import {
+  createPolicy,
+  listPolicies,
+  reviewPolicy
+} from '../controllers/policyAdminController.js'
 import { requireAuth, requireRole } from '../middleware/authMiddleware.js'
 import { requireCsrf } from '../middleware/csrfMiddleware.js'
 import { validate } from '../middleware/validateMiddleware.js'
 import {
+  createPolicyBodySchema,
   listUsersQuerySchema,
+  reviewPolicyBodySchema,
   updateUserBodySchema,
   userIdParamsSchema
 } from '../utils/validation.js'
@@ -21,6 +28,17 @@ router.patch(
   validate(userIdParamsSchema, 'params'),
   validate(updateUserBodySchema, 'body'),
   updateUser
+)
+
+// Policy Management (Phase 5)
+router.get('/policies', listPolicies)
+router.post('/policies', requireCsrf, validate(createPolicyBodySchema), createPolicy)
+router.patch(
+  '/policies/:id/review',
+  requireCsrf,
+  validate(userIdParamsSchema, 'params'),
+  validate(reviewPolicyBodySchema),
+  reviewPolicy
 )
 
 export default router

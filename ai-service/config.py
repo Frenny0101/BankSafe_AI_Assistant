@@ -30,8 +30,34 @@ class Settings(BaseSettings):
     max_request_size_bytes: int = Field(
         default=102400, ge=1024, le=5_242_880, alias="MAX_REQUEST_SIZE_BYTES"
     )
+    max_document_size_bytes: int = Field(
+        default=5_242_880, ge=1024, le=20_971_520, alias="MAX_DOCUMENT_SIZE_BYTES"
+    )
 
+    # Configurable LLM / Embedding provider (gemini or groq)
     llm_provider: str = Field(default="gemini", alias="LLM_PROVIDER")
+    gemini_api_key: str = Field(default="", alias="GEMINI_API_KEY")
+    gemini_chat_model: str = Field(
+        default="gemini-2.0-flash", alias="GEMINI_CHAT_MODEL"
+    )
+    gemini_embedding_model: str = Field(
+        default="models/text-embedding-004", alias="GEMINI_EMBEDDING_MODEL"
+    )
+    groq_api_key: str = Field(default="", alias="GROQ_API_KEY")
+    groq_chat_model: str = Field(
+        default="llama-3.3-70b-versatile", alias="GROQ_CHAT_MODEL"
+    )
+
+    # Qdrant Cloud configuration (no Docker required)
+    qdrant_url: str = Field(default="", alias="QDRANT_URL")
+    qdrant_api_key: str = Field(default="", alias="QDRANT_API_KEY")
+    qdrant_collection: str = Field(
+        default="banksafe_policies", alias="QDRANT_COLLECTION"
+    )
+
+    # Retrieval tuning
+    rag_top_k: int = Field(default=4, ge=1, le=10, alias="RAG_TOP_K")
+    rag_min_score: float = Field(default=0.18, ge=0.0, le=1.0, alias="RAG_MIN_SCORE")
 
     model_config = SettingsConfigDict(
         env_file=".env",

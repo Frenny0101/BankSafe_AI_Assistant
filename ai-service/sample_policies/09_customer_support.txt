@@ -1,0 +1,11 @@
+# FICTIONAL DEMONSTRATION MATERIAL — NOT A REAL BANK POLICY
+# Policy: Customer Support Procedures | Version: 1.0 | Classification: public
+
+Section 1: Informational Assistance
+The AI banking assistant provides informational answers grounded in approved banking policy documents with source citations.
+
+Section 2: Abstention Rule
+When approved policy documents do not contain enough evidence to answer a question reliably, the assistant must abstain and advise contacting human support.
+
+Section 3: Authoritative Enforcement
+Retrieved policy documents are informational only. Actual banking authorization and limit enforcement are always decided by the deterministic backend policy engine.

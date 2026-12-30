@@ -1,0 +1,11 @@
+# FICTIONAL DEMONSTRATION MATERIAL — NOT A REAL BANK POLICY
+# Policy: Account Access Policy | Version: 1.0 | Classification: public
+
+Section 1: Authorized Account Access
+Customers may access only their own registered BankSafe AI accounts using authenticated sessions. Shared credentials are prohibited.
+
+Section 2: Inactive and Frozen Accounts
+Inactive, frozen, or closed accounts cannot initiate transfers, card limit changes, or other restricted banking operations until reactivated by authorized staff.
+
+Section 3: Role Separation
+Administrative functions require a separate administrator account created through trusted internal provisioning. Public registration always creates customer accounts.

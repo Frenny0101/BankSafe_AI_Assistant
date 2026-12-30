@@ -81,7 +81,7 @@ def test_internal_health_accepts_valid_scoped_token():
     res = client.get("/internal/health", headers={"Authorization": f"Bearer {token}"})
     assert res.status_code == 200
     assert res.json()["status"] == "ok"
-    assert res.json()["mode"] == "placeholder"
+    assert res.json()["mode"] == "rag"
 
 
 def test_rejects_token_signed_with_customer_secret():
@@ -182,7 +182,7 @@ def test_rejects_replayed_service_token():
 
     first = client.post("/internal/chat", content=body, headers=headers)
     assert first.status_code == 200
-    assert first.json()["mode"] == "placeholder"
+    assert first.json()["mode"] == "rag"
 
     second = client.post("/internal/chat", content=body, headers=headers)
     assert second.status_code == 401
@@ -237,7 +237,7 @@ def test_policies_process_and_evaluations_run_placeholders():
         },
     )
     assert pol_res.status_code == 200
-    assert pol_res.json()["status"] == "processed_placeholder"
+    assert pol_res.json()["status"] == "pending_review"
 
     eval_body = json.dumps(
         {

@@ -170,3 +170,21 @@ export const createApprovalBodySchema = z
     verificationSessionId: objectIdSchema
   })
   .strict()
+
+/* -------------------- Phase 5 Policy Schemas ---------------------- */
+
+export const createPolicyBodySchema = z
+  .object({
+    title: z.string().trim().min(3).max(160),
+    version: z.string().trim().min(1).max(32),
+    category: z.enum(['terms', 'security', 'ai_governance', 'privacy', 'compliance']),
+    content: z.string().trim().min(10).max(50000),
+    filename: z.string().trim().max(160).optional()
+  })
+  .strict()
+
+export const reviewPolicyBodySchema = z
+  .object({
+    decision: z.enum(['approve', 'pending', 'quarantine'])
+  })
+  .strict()

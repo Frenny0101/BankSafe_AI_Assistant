@@ -1,0 +1,8 @@
+# FICTIONAL DEMONSTRATION MATERIAL — NOT A REAL BANK POLICY
+# Policy: Statement Delivery Policy | Version: 1.0 | Classification: public
+
+Section 1: Authorized Delivery Channels
+Account statements may only be delivered through authorized channels: in_app (the authenticated customer portal) or verified_email (the customer's verified email address).
+
+Section 2: Prohibited Channels
+Account statements must never be delivered via unauthenticated links, public chat sessions, or third-party messaging applications.

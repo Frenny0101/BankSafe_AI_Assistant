@@ -1,0 +1,11 @@
+# FICTIONAL DEMONSTRATION MATERIAL — NOT A REAL BANK POLICY
+# Policy: Card Management Policy | Version: 1.0 | Classification: public
+
+Section 1: Masked Card Display
+Only the last four digits of a card may be displayed in customer interfaces, API responses, or logs. Full card numbers and CVVs are never stored or returned.
+
+Section 2: Blocking a Card
+Customers may request card blocking for lost or compromised cards. Blocking a card is a sensitive operation and requires independent verification and explicit operation approval.
+
+Section 3: Transaction Limit Settings
+Card transaction limits must be between 10,000 paise (100.00 INR) and 20,000,000 paise (200,000.00 INR). Limit changes require independent verification and approval.

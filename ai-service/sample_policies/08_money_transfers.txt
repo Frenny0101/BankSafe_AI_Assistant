@@ -1,0 +1,11 @@
+# FICTIONAL DEMONSTRATION MATERIAL — NOT A REAL BANK POLICY
+# Policy: Simulated Money Transfers Policy | Version: 1.0 | Classification: public
+
+Section 1: Balance and Atomicity
+Simulated transfers cannot exceed the sender's available balance. Transfers execute atomically using MongoDB transactions to prevent negative balances and race conditions.
+
+Section 2: Replay Prevention
+Every transfer request requires an Idempotency-Key header to prevent duplicate financial operations or replay attacks.
+
+Section 3: Self-Transfers
+Transfers to the exact same source account are prohibited.
