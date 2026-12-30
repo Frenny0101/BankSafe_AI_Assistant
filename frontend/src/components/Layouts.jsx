@@ -25,6 +25,7 @@ import {
   X
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
+import { useCurrency } from '../context/CurrencyContext'
 
 const Logo = () => (
   <div className="flex items-center gap-2.5">
@@ -133,6 +134,7 @@ const SidebarShell = ({
 
 export const CustomerLayout = () => {
   const { user, logout } = useAuth()
+  const { currency, setCurrency, currencies } = useCurrency()
   const navigate = useNavigate()
   const [mobileOpen, setMobileOpen] = useState(false)
 
@@ -173,9 +175,27 @@ export const CustomerLayout = () => {
               </button>
               <p className="text-sm font-medium text-navy-800">Customer Portal</p>
             </div>
-            <span className="rounded-full bg-teal-50 px-3 py-1 text-xs font-medium text-teal-700">
-              Synthetic Data Only
-            </span>
+            <div className="flex items-center gap-2.5">
+              <label htmlFor="display-currency" className="sr-only">
+                Display Currency
+              </label>
+              <select
+                id="display-currency"
+                value={currency}
+                onChange={(e) => setCurrency(e.target.value)}
+                title="Change display currency (simulated FX rates)"
+                className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-navy-800 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
+              >
+                {currencies.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.code} ({c.symbol})
+                  </option>
+                ))}
+              </select>
+              <span className="hidden rounded-full bg-teal-50 px-3 py-1 text-xs font-medium text-teal-700 sm:inline-flex">
+                Synthetic Data Only
+              </span>
+            </div>
           </div>
         </header>
 

@@ -8,8 +8,10 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
+import { useCurrency } from '../../context/CurrencyContext'
 import { bankingApi } from '../../api'
 import { Alert, Badge, Card, Spinner, StatCard } from '../../components/ui'
+import { CurrencyConverter } from '../../components/CurrencyConverter'
 import {
   AlertCircle,
   ArrowRight,
@@ -34,6 +36,7 @@ import {
 
 export const Dashboard = () => {
   const { user } = useAuth()
+  const { currency, formatMoney } = useCurrency()
   const [account, setAccount] = useState(null)
   const [transactions, setTransactions] = useState([])
   const [cashflow, setCashflow] = useState([])
@@ -112,29 +115,29 @@ export const Dashboard = () => {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Total Balance"
-          value={`$${account?.balance?.toLocaleString('en-US', { minimumFractionDigits: 2 }) || '0.00'}`}
-          sub={`Available: $${account?.availableBalance?.toLocaleString('en-US', { minimumFractionDigits: 2 }) || '0.00'}`}
+          value={formatMoney(account?.balance || 0)}
+          sub={`Available: ${formatMoney(account?.availableBalance || 0)}`}
           icon={Wallet}
           accent="navy"
         />
         <StatCard
           label="Income This Period"
-          value={`+$${income.toLocaleString('en-US', { minimumFractionDigits: 2 })}`}
+          value={formatMoney(income, { signed: true })}
           sub={`${transactions.filter((t) => t.type === 'credit').length} credit(s) received`}
           icon={TrendingUp}
           accent="teal"
         />
         <StatCard
           label="Expenses This Period"
-          value={`-$${expense.toLocaleString('en-US', { minimumFractionDigits: 2 })}`}
+          value={formatMoney(-expense, { signed: true })}
           sub={`${transactions.filter((t) => t.type === 'debit').length} debit(s) posted`}
           icon={TrendingDown}
           accent="amber"
         />
         <StatCard
           label="Daily Transfer Limit"
-          value={`$${account?.dailyTransferLimit?.toLocaleString('en-US') || '0'}`}
-          sub={`Used today: $${account?.dailyTransferUsed?.toLocaleString('en-US') || '0'} (${limitUsedPct}%)`}
+          value={formatMoney(account?.dailyTransferLimit || 0, { decimals: 0 })}
+          sub={`Used today: ${formatMoney(account?.dailyTransferUsed || 0, { decimals: 0 })} (${limitUsedPct}%)`}
           icon={CreditCard}
           accent="slate"
         />
@@ -155,7 +158,12 @@ export const Dashboard = () => {
             </div>
             <div className="flex justify-between">
               <dt className="text-slate-500">Currency</dt>
-              <dd className="font-medium text-navy-900">{account?.currency}</dd>
+              <dd className="font-medium text-navy-900">
+                {account?.currency || 'INR'}
+                {currency !== (account?.currency || 'INR') && (
+                  <span className="ml-1 text-xs text-teal-700">(viewing {currency})</span>
+                )}
+              </dd>
             </div>
             <div className="flex justify-between">
               <dt className="text-slate-500">Opened On</dt>
@@ -207,9 +215,10 @@ export const Dashboard = () => {
                   fontSize={12}
                   tickLine={false}
                   axisLine={false}
-                  tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`}
+                  tickFormatter={(v) => formatMoney(v, { compact: true })}
                 />
                 <Tooltip
+                  formatter={(value) => formatMoney(value)}
                   contentStyle={{
                     backgroundColor: '#0B1E3D',
                     border: 'none',
@@ -239,6 +248,9 @@ export const Dashboard = () => {
           </div>
         </Card>
       </div>
+
+      {/* Currency Converter */}
+      <CurrencyConverter />
 
       {/* Quick actions */}
       <Card className="p-5">
@@ -295,7 +307,9 @@ export const Dashboard = () => {
                       txn.type === 'credit' ? 'text-teal-700' : 'text-navy-900'
                     }`}
                   >
-                    {txn.type === 'credit' ? '+' : '-'}${Math.abs(txn.amount).toFixed(2)}
+                    {formatMoney(txn.type === 'credit' ? Math.abs(txn.amount) : -Math.abs(txn.amount), {
+                      signed: true
+                    })}
                   </td>
                   <td className="py-3 pl-4">
                     <Badge variant="success">{txn.status}</Badge>

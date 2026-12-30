@@ -13,6 +13,7 @@
 
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
+import { CurrencyProvider } from './context/CurrencyContext'
 import { CustomerLayout, AdminLayout, PublicLayout } from './components/Layouts'
 import {
   CustomerProtectedRoute,
@@ -116,7 +117,9 @@ export const AppRoutes = () => {
 
 export const App = () => (
   <AuthProvider>
-    <AppRoutes />
+    <CurrencyProvider>
+      <AppRoutes />
+    </CurrencyProvider>
   </AuthProvider>
 )
 

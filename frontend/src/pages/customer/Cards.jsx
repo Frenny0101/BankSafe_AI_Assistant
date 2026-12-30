@@ -7,10 +7,12 @@
 
 import { useState, useEffect } from 'react'
 import { bankingApi } from '../../api'
+import { useCurrency } from '../../context/CurrencyContext'
 import { Card, Badge, Button, Input, Label, Modal, Spinner } from '../../components/ui'
 import { Shield, ShieldAlert, AlertCircle } from 'lucide-react'
 
 export const Cards = () => {
+  const { formatMoney } = useCurrency()
   const [cards, setCards] = useState([])
   const [loading, setLoading] = useState(true)
   const [blockModal, setBlockModal] = useState(null) // card id or null
@@ -50,7 +52,7 @@ export const Cards = () => {
     try {
       const result = await bankingApi.setCardLimit(cardId, parseInt(limitForm.dailyLimit, 10))
       setLimitModal(null)
-      setMessage(`Daily limit updated to $${result.dailyLimit}.`)
+      setMessage(`Daily limit updated to ${formatMoney(result.dailyLimit, { currency: 'INR' })}.`)
       const updated = cards.map((c) =>
         c.id === cardId ? { ...c, dailyLimit: result.dailyLimit } : c
       )
@@ -115,11 +117,15 @@ export const Cards = () => {
                 </div>
                 <div className="flex justify-between items-center">
                   <span className="text-sm font-medium text-navy-800">Daily Limit</span>
-                  <span className="text-sm font-mono text-navy-700">${card.dailyLimit}</span>
+                  <span className="text-sm font-mono text-navy-700">
+                    {formatMoney(card.dailyLimit)}
+                  </span>
                 </div>
                 <div className="flex justify-between items-center">
                   <span className="text-sm font-medium text-navy-800">Used Today</span>
-                  <span className="text-sm font-mono text-navy-700">${card.dailyUsed}</span>
+                  <span className="text-sm font-mono text-navy-700">
+                    {formatMoney(card.dailyUsed)}
+                  </span>
                 </div>
               </div>
 
@@ -185,7 +191,7 @@ export const Cards = () => {
         </p>
         <div className="space-y-4">
           <div>
-            <Label htmlFor="dailyLimit">New Daily Limit</Label>
+            <Label htmlFor="dailyLimit">New Daily Limit (INR)</Label>
             <Input
               id="dailyLimit"
               type="number"

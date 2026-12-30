@@ -8,6 +8,12 @@
 import { useEffect, useState } from 'react'
 import { bankingApi } from '../../api'
 import {
+  SUPPORTED_CURRENCIES,
+  convertAmount,
+  formatCurrencyValue,
+  useCurrency
+} from '../../context/CurrencyContext'
+import {
   Alert,
   Badge,
   Button,
@@ -39,6 +45,7 @@ const CATEGORIES = [
 ]
 
 export const Transactions = () => {
+  const { formatMoney } = useCurrency()
   const [transactions, setTransactions] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
@@ -49,7 +56,12 @@ export const Transactions = () => {
   const [transferOpen, setTransferOpen] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [lastRef, setLastRef] = useState('')
-  const [transferForm, setTransferForm] = useState({ toAccount: '', amount: '', note: '' })
+  const [transferForm, setTransferForm] = useState({
+    toAccount: '',
+    amount: '',
+    inputCurrency: 'INR',
+    note: ''
+  })
   const [transferError, setTransferError] = useState('')
   const [transferLoading, setTransferLoading] = useState(false)
 
@@ -85,11 +97,19 @@ export const Transactions = () => {
     setTransferError('')
     setTransferLoading(true)
     try {
-      const result = await bankingApi.transfer(transferForm)
+      const amountInInr =
+        transferForm.inputCurrency === 'INR'
+          ? transferForm.amount
+          : convertAmount(transferForm.amount, transferForm.inputCurrency, 'INR').toFixed(2)
+      const result = await bankingApi.transfer({
+        toAccount: transferForm.toAccount,
+        amount: amountInInr,
+        note: transferForm.note
+      })
       setLastRef(result.reference)
       setTransferOpen(false)
       setConfirmOpen(true)
-      setTransferForm({ toAccount: '', amount: '', note: '' })
+      setTransferForm({ toAccount: '', amount: '', inputCurrency: 'INR', note: '' })
       await loadTransactions()
     } catch (err) {
       setTransferError(err.message || 'Transfer failed.')
@@ -188,7 +208,9 @@ export const Transactions = () => {
                       txn.type === 'credit' ? 'text-teal-700' : 'text-navy-900'
                     }`}
                   >
-                    {txn.type === 'credit' ? '+' : '-'}${Math.abs(txn.amount).toFixed(2)}
+                    {formatMoney(txn.type === 'credit' ? Math.abs(txn.amount) : -Math.abs(txn.amount), {
+                      signed: true
+                    })}
                   </td>
                   <td className="px-4 py-3">
                     <Badge variant="success">{txn.status}</Badge>
@@ -236,8 +258,12 @@ export const Transactions = () => {
                   selectedTxn.type === 'credit' ? 'text-teal-700' : 'text-navy-900'
                 }`}
               >
-                {selectedTxn.type === 'credit' ? '+' : '-'}$
-                {Math.abs(selectedTxn.amount).toFixed(2)}
+                {formatMoney(
+                  selectedTxn.type === 'credit'
+                    ? Math.abs(selectedTxn.amount)
+                    : -Math.abs(selectedTxn.amount),
+                  { signed: true }
+                )}
               </p>
               <p className="mt-1 text-sm font-medium text-navy-800">{selectedTxn.merchant}</p>
             </div>
@@ -303,19 +329,52 @@ export const Transactions = () => {
               required
             />
           </div>
-          <div>
-            <Label htmlFor="transferAmount">Amount (USD)</Label>
-            <Input
-              id="transferAmount"
-              type="number"
-              step="0.01"
-              min="0.01"
-              placeholder="0.00"
-              value={transferForm.amount}
-              onChange={(e) => setTransferForm({ ...transferForm, amount: e.target.value })}
-              required
-            />
+          <div className="grid grid-cols-3 gap-3">
+            <div className="col-span-2">
+              <Label htmlFor="transferAmount">
+                Amount ({transferForm.inputCurrency})
+              </Label>
+              <Input
+                id="transferAmount"
+                type="number"
+                step="0.01"
+                min="0.01"
+                placeholder="0.00"
+                value={transferForm.amount}
+                onChange={(e) => setTransferForm({ ...transferForm, amount: e.target.value })}
+                required
+              />
+            </div>
+            <div>
+              <Label htmlFor="transferCurrency">Currency</Label>
+              <Select
+                id="transferCurrency"
+                value={transferForm.inputCurrency}
+                onChange={(e) =>
+                  setTransferForm({ ...transferForm, inputCurrency: e.target.value })
+                }
+              >
+                {SUPPORTED_CURRENCIES.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.code}
+                  </option>
+                ))}
+              </Select>
+            </div>
           </div>
+          {transferForm.inputCurrency !== 'INR' && Number(transferForm.amount) > 0 && (
+            <p className="rounded-lg bg-teal-50 px-3 py-2 text-xs text-teal-800">
+              Converted estimate sent to backend:{' '}
+              <strong>
+                {formatCurrencyValue(
+                  convertAmount(transferForm.amount, transferForm.inputCurrency, 'INR'),
+                  'INR',
+                  { sourceCode: 'INR' }
+                )}
+              </strong>{' '}
+              (simulated reference rate; ledger settles in INR paise).
+            </p>
+          )}
           <div>
             <Label htmlFor="transferNote">Note (optional)</Label>
             <Input

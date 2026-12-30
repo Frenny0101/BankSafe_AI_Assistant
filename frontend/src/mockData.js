@@ -28,24 +28,24 @@ export const MOCK_ACCOUNT = {
   id: 'acct-4482',
   type: 'Everyday Checking',
   accountNumberMasked: '•••• •••• •••• 4482',
-  balance: 12458.73,
-  availableBalance: 11940.5,
-  currency: 'USD',
+  balance: 250000,
+  availableBalance: 245000,
+  currency: 'INR',
   status: 'Active',
   openedOn: 'March 12, 2023',
-  dailyTransferLimit: 5000,
-  dailyTransferUsed: 1200,
+  dailyTransferLimit: 100000,
+  dailyTransferUsed: 12000,
   interestRate: 0.045
 }
 
-// Read-only series for the dashboard income/expense chart.
+// Read-only series for the dashboard income/expense chart (INR).
 export const MOCK_MONTHLY_CASHFLOW = [
-  { month: 'Jul', income: 4120, expense: 3310 },
-  { month: 'Aug', income: 4260, expense: 3120 },
-  { month: 'Sep', income: 4180, expense: 3890 },
-  { month: 'Oct', income: 5450, expense: 3410 },
-  { month: 'Nov', income: 4320, expense: 3720 },
-  { month: 'Dec', income: 5450, expense: 198.74 }
+  { month: 'Jul', income: 85000, expense: 42000 },
+  { month: 'Aug', income: 88000, expense: 39500 },
+  { month: 'Sep', income: 86000, expense: 48900 },
+  { month: 'Oct', income: 95000, expense: 44100 },
+  { month: 'Nov', income: 89000, expense: 47200 },
+  { month: 'Dec', income: 98000, expense: 29800 }
 ]
 
 export const MOCK_TRANSACTIONS = [
