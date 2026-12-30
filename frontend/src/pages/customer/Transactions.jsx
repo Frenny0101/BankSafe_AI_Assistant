@@ -25,6 +25,7 @@ import {
   Select,
   Spinner
 } from '../../components/ui'
+import { VerificationApprovalModal } from '../../components/VerificationApprovalModal'
 import {
   AlertCircle,
   CheckCircle2,
@@ -64,6 +65,7 @@ export const Transactions = () => {
   })
   const [transferError, setTransferError] = useState('')
   const [transferLoading, setTransferLoading] = useState(false)
+  const [approvalReq, setApprovalReq] = useState(null)
 
   const loadTransactions = async () => {
     try {
@@ -112,6 +114,52 @@ export const Transactions = () => {
       setTransferForm({ toAccount: '', amount: '', inputCurrency: 'INR', note: '' })
       await loadTransactions()
     } catch (err) {
+      if (err.message && err.message.toLowerCase().includes('approval is required')) {
+        try {
+          const accounts = await bankingApi.getAccounts()
+          const sourceAccount = accounts[0]
+          if (!sourceAccount) {
+            setTransferError('No active source account found.')
+            return
+          }
+          const amountInInr =
+            transferForm.inputCurrency === 'INR'
+              ? transferForm.amount
+              : convertAmount(transferForm.amount, transferForm.inputCurrency, 'INR').toFixed(2)
+          const amountInPaise = Math.round(Number(amountInInr) * 100)
+          const toAccount = transferForm.toAccount.trim()
+          const note = transferForm.note
+
+          setTransferOpen(false)
+          setApprovalReq({
+            operation: 'transfer_funds',
+            args: {
+              fromAccountId: sourceAccount.id,
+              toAccountNumber: toAccount,
+              amountInPaise
+            },
+            title: 'Approve Transfer',
+            description: `Verify with OTP to approve sending ${formatMoney(amountInInr, { currency: 'INR' })} to ${toAccount}.`,
+            execute: async (approvalId) => {
+              const res = await bankingApi.transfer({
+                fromAccountId: sourceAccount.id,
+                toAccount,
+                amount: amountInInr,
+                note,
+                approvalId
+              })
+              setLastRef(res.reference)
+              setConfirmOpen(true)
+              setTransferForm({ toAccount: '', amount: '', inputCurrency: 'INR', note: '' })
+              await loadTransactions()
+            }
+          })
+          return
+        } catch (prepErr) {
+          setTransferError(prepErr.message || 'Could not start approval flow.')
+          return
+        }
+      }
       setTransferError(err.message || 'Transfer failed.')
     } finally {
       setTransferLoading(false)
@@ -431,6 +479,26 @@ export const Transactions = () => {
           </Button>
         </div>
       </Modal>
+
+      {/* Verification & Bound Operation Approval Modal */}
+      <VerificationApprovalModal
+        open={!!approvalReq}
+        title={approvalReq?.title}
+        description={approvalReq?.description}
+        operation={approvalReq?.operation}
+        args={approvalReq?.args}
+        onClose={() => setApprovalReq(null)}
+        onApproved={async (approvalId) => {
+          const req = approvalReq
+          setApprovalReq(null)
+          try {
+            await req.execute(approvalId)
+          } catch (err) {
+            setTransferError(err.message || 'Transfer failed.')
+            setTransferOpen(true)
+          }
+        }}
+      />
     </div>
   )
 }

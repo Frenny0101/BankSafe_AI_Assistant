@@ -9,6 +9,7 @@ import { useState, useEffect } from 'react'
 import { bankingApi } from '../../api'
 import { useCurrency } from '../../context/CurrencyContext'
 import { Card, Badge, Button, EmptyState, Input, Label, Modal, Spinner } from '../../components/ui'
+import { VerificationApprovalModal } from '../../components/VerificationApprovalModal'
 import { CreditCard, Shield, ShieldAlert, AlertCircle } from 'lucide-react'
 
 export const Cards = () => {
@@ -19,6 +20,7 @@ export const Cards = () => {
   const [limitModal, setLimitModal] = useState(null)
   const [limitForm, setLimitForm] = useState({ dailyLimit: '' })
   const [message, setMessage] = useState('')
+  const [approvalReq, setApprovalReq] = useState(null) // { operation, args, description, execute }
 
   useEffect(() => {
     const load = async () => {
@@ -34,32 +36,44 @@ export const Cards = () => {
     load()
   }, [])
 
-  const handleBlock = async (cardId) => {
-    try {
-      const result = await bankingApi.blockCard(cardId)
-      setBlockModal(null)
-      setMessage(`Card ending in ${result.cardId.slice(-4)} has been blocked.`)
-      const updated = cards.map((c) =>
-        c.id === cardId ? { ...c, status: result.status } : c
-      )
-      setCards(updated)
-    } catch (err) {
-      setMessage(err.message || 'Failed to block card.')
-    }
+  const handleBlock = (cardId) => {
+    setBlockModal(null)
+    setApprovalReq({
+      operation: 'block_card',
+      args: { cardId },
+      title: 'Approve Card Block',
+      description: 'Verify with OTP to issue a single-use approval to block this card.',
+      execute: async (approvalId) => {
+        const result = await bankingApi.blockCard(cardId, approvalId)
+        setMessage(`Card ending in ${result.cardId.slice(-4)} has been blocked.`)
+        setCards((prev) =>
+          prev.map((c) => (c.id === cardId ? { ...c, status: result.status } : c))
+        )
+      }
+    })
   }
 
-  const handleLimitSave = async (cardId) => {
-    try {
-      const result = await bankingApi.setCardLimit(cardId, parseInt(limitForm.dailyLimit, 10))
-      setLimitModal(null)
-      setMessage(`Daily limit updated to ${formatMoney(result.dailyLimit, { currency: 'INR' })}.`)
-      const updated = cards.map((c) =>
-        c.id === cardId ? { ...c, dailyLimit: result.dailyLimit } : c
-      )
-      setCards(updated)
-    } catch (err) {
-      setMessage(err.message || 'Failed to update limit.')
+  const handleLimitSave = (cardId) => {
+    const parsedLimit = Number(limitForm.dailyLimit)
+    if (!Number.isFinite(parsedLimit) || parsedLimit <= 0) {
+      setMessage('Please enter a valid positive daily limit in INR.')
+      return
     }
+    const transactionLimitInPaise = Math.round(parsedLimit * 100)
+    setLimitModal(null)
+    setApprovalReq({
+      operation: 'update_card_limit',
+      args: { cardId, transactionLimitInPaise },
+      title: 'Approve Limit Change',
+      description: `Verify with OTP to update this card's daily limit to ${formatMoney(parsedLimit, { currency: 'INR' })}.`,
+      execute: async (approvalId) => {
+        const result = await bankingApi.setCardLimit(cardId, parsedLimit, approvalId)
+        setMessage(`Daily limit updated to ${formatMoney(result.dailyLimit, { currency: 'INR' })}.`)
+        setCards((prev) =>
+          prev.map((c) => (c.id === cardId ? { ...c, dailyLimit: result.dailyLimit } : c))
+        )
+      }
+    })
   }
 
   return (
@@ -223,6 +237,25 @@ export const Cards = () => {
           </div>
         </div>
       </Modal>
+
+      {/* Verification & Bound Operation Approval Modal */}
+      <VerificationApprovalModal
+        open={!!approvalReq}
+        title={approvalReq?.title}
+        description={approvalReq?.description}
+        operation={approvalReq?.operation}
+        args={approvalReq?.args}
+        onClose={() => setApprovalReq(null)}
+        onApproved={async (approvalId) => {
+          const req = approvalReq
+          setApprovalReq(null)
+          try {
+            await req.execute(approvalId)
+          } catch (err) {
+            setMessage(err.message || 'Operation failed.')
+          }
+        }}
+      />
     </div>
   )
 }
