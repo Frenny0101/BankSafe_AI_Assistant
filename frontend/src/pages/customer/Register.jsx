@@ -43,8 +43,8 @@ export const Register = () => {
     setIsLoading(true)
 
     try {
-      const { user, token } = await authApi.register(name.trim(), email.trim(), password)
-      login(user, token)
+      const { user } = await authApi.register(name.trim(), email.trim(), password)
+      login(user)
       navigate('/dashboard', { replace: true })
     } catch (err) {
       setError(err.message || 'Registration failed. Please try again.')
@@ -154,8 +154,8 @@ export const Register = () => {
       </p>
 
       <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
-        <strong>Synthetic Demo:</strong> Registration creates a local demo session only. No
-        real account is created.
+        <strong>Customer Signup:</strong> Public registration always creates a{' '}
+        <code>customer</code> account. Passwords are hashed with Argon2id on the backend.
       </div>
     </form>
   )

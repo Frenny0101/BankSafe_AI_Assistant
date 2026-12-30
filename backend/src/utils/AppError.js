@@ -1,0 +1,17 @@
+// =====================================================================
+// Safe Operational Error Class
+// ---------------------------------------------------------------------
+// Distinguishes expected client/validation errors (4xx) from unexpected
+// server crashes (500), so internal stack traces are never leaked.
+// =====================================================================
+
+export class AppError extends Error {
+  constructor(message, statusCode = 500, code = 'INTERNAL_ERROR') {
+    super(message)
+    this.name = 'AppError'
+    this.statusCode = statusCode
+    this.code = code
+    this.isOperational = true
+    Error.captureStackTrace(this, this.constructor)
+  }
+}

@@ -42,8 +42,8 @@ export const Login = () => {
     setIsLoading(true)
 
     try {
-      const { user, token } = await authApi.login(email.trim(), password)
-      login(user, token)
+      const { user } = await authApi.login(email.trim(), password)
+      login(user)
       const defaultPath = user.role === 'administrator' ? '/admin/security' : '/dashboard'
       const from = location.state?.from?.pathname || defaultPath
       navigate(from, { replace: true })
@@ -125,8 +125,9 @@ export const Login = () => {
       </p>
 
       <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
-        <strong>Demo:</strong> Use any valid email and password (6+ chars). Emails ending in{' '}
-        <code>@banksafe.ai</code> open the administrator portal.
+        <strong>Connected to Express:</strong> Authentication uses HttpOnly cookies and CSRF
+        protection. Use a seeded account (e.g. <code>alice.demo@example.test</code>) or register
+        a new customer account.
       </div>
     </form>
   )

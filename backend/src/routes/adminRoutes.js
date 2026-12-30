@@ -1,0 +1,26 @@
+import { Router } from 'express'
+import { listUsers, updateUser } from '../controllers/adminController.js'
+import { requireAuth, requireRole } from '../middleware/authMiddleware.js'
+import { requireCsrf } from '../middleware/csrfMiddleware.js'
+import { validate } from '../middleware/validateMiddleware.js'
+import {
+  listUsersQuerySchema,
+  updateUserBodySchema,
+  userIdParamsSchema
+} from '../utils/validation.js'
+
+const router = Router()
+
+// Deny by default: every admin route requires a valid session AND DB role 'administrator'.
+router.use(requireAuth, requireRole('administrator'))
+
+router.get('/users', validate(listUsersQuerySchema, 'query'), listUsers)
+router.patch(
+  '/users/:id',
+  requireCsrf,
+  validate(userIdParamsSchema, 'params'),
+  validate(updateUserBodySchema, 'body'),
+  updateUser
+)
+
+export default router

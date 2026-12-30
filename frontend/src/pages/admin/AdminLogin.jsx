@@ -26,17 +26,17 @@ export const AdminLogin = () => {
       setError('Email and password are required.')
       return
     }
-    if (!email.trim().toLowerCase().endsWith('@banksafe.ai')) {
-      setError('Use a demo administrator email ending in @banksafe.ai.')
-      return
-    }
 
     setError('')
     setIsLoading(true)
 
     try {
-      const { user, token } = await authApi.login(email.trim(), password)
-      login(user, token)
+      const { user } = await authApi.login(email.trim(), password)
+      if (user.role !== 'administrator') {
+        setError('This account does not have administrator privileges.')
+        return
+      }
+      login(user)
       const from = location.state?.from?.pathname || '/admin/security'
       navigate(from, { replace: true })
     } catch (err) {
@@ -49,8 +49,9 @@ export const AdminLogin = () => {
   return (
     <form onSubmit={handleSubmit} className="space-y-5" noValidate>
       <Alert variant="info" icon={Shield}>
-        <strong>Admin Demo:</strong> Use an email ending in <code>@banksafe.ai</code> (e.g.{' '}
-        <code>dana.reyes@banksafe.ai</code>). Role checks here are UI-only.
+        <strong>Administrator Login:</strong> Sign in with an admin account created via{' '}
+        <code>npm run create-admin</code>. Frontend checks are UI-only &mdash; Express verifies
+        roles from MongoDB.
       </Alert>
 
       {error && (
