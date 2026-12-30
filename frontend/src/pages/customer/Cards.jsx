@@ -8,8 +8,8 @@
 import { useState, useEffect } from 'react'
 import { bankingApi } from '../../api'
 import { useCurrency } from '../../context/CurrencyContext'
-import { Card, Badge, Button, Input, Label, Modal, Spinner } from '../../components/ui'
-import { Shield, ShieldAlert, AlertCircle } from 'lucide-react'
+import { Card, Badge, Button, EmptyState, Input, Label, Modal, Spinner } from '../../components/ui'
+import { CreditCard, Shield, ShieldAlert, AlertCircle } from 'lucide-react'
 
 export const Cards = () => {
   const { formatMoney } = useCurrency()
@@ -78,6 +78,14 @@ export const Cards = () => {
         <div className="flex items-center justify-center py-16">
           <Spinner className="h-10 w-10" />
         </div>
+      ) : cards.length === 0 ? (
+        <Card className="p-6">
+          <EmptyState
+            icon={CreditCard}
+            title="No cards linked to this account yet"
+            description='Run "npm run seed" in backend/ and sign in with a seeded demo customer (e.g. alice.demo@example.test) to view and manage simulated cards.'
+          />
+        </Card>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {cards.map((card) => (
