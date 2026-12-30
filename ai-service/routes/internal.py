@@ -15,11 +15,9 @@ from schemas.internal import (
     PolicyStatusUpdateRequest,
 )
 from security.service_auth import require_service_scope
+from evaluation.runner import list_approved_datasets, run_evaluation
 from services.agent_service import execute_agent_turn
-from services.placeholder_service import (
-    build_health_response,
-    handle_evaluation_placeholder,
-)
+from services.placeholder_service import build_health_response
 from services.rag_service import (
     ingest_policy,
     set_policy_approval,
@@ -100,9 +98,27 @@ async def internal_update_policy_status(
     return {"success": True, "updatedChunks": updated}
 
 
+@router.get("/evaluations/datasets")
+async def internal_list_datasets(
+    _auth: dict = Depends(require_service_scope("evaluations:run")),
+):
+    return {"success": True, "datasets": list_approved_datasets()}
+
+
 @router.post("/evaluations/run", response_model=EvaluationRunResponse)
 async def internal_run_evaluation(
     payload: EvaluationRunRequest,
     _auth: dict = Depends(require_service_scope("evaluations:run")),
 ):
-    return handle_evaluation_placeholder(payload)
+    try:
+        output = run_evaluation(
+            run_id=payload.runId,
+            dataset_name=payload.datasetName,
+            mode=payload.mode,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        )
+    return EvaluationRunResponse(**output)

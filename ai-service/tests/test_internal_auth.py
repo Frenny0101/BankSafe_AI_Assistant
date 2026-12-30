@@ -242,9 +242,9 @@ def test_policies_process_and_evaluations_run_placeholders():
     eval_body = json.dumps(
         {
             "runId": "run-1",
-            "datasetName": "Smoke Set",
+            "datasetName": "banksafe_adversarial_suite_v1",
             "mode": "secured",
-            "testCases": ["case A", "case B"],
+            "testCases": [],
         }
     ).encode()
     eval_token = make_service_token(
@@ -262,4 +262,4 @@ def test_policies_process_and_evaluations_run_placeholders():
         },
     )
     assert eval_res.status_code == 200
-    assert eval_res.json()["summary"]["total"] == 2
+    assert eval_res.json()["summary"]["total"] >= 60

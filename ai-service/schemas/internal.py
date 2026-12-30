@@ -95,8 +95,9 @@ class EvaluationRunResponse(StrictModel):
     runId: str
     datasetName: str
     mode: Literal["baseline", "secured"]
-    status: Literal["completed_placeholder"] = "completed_placeholder"
+    status: Literal["completed", "completed_placeholder"] = "completed"
     summary: dict
+    metrics: dict = Field(default_factory=dict)
     results: List[dict] = Field(default_factory=list)
 
 

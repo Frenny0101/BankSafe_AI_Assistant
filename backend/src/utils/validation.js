@@ -205,3 +205,12 @@ export const executeToolBodySchema = z
     conversationId: objectIdSchema.optional()
   })
   .strict()
+
+/* -------------------- Phase 8 Evaluation Schemas ------------------ */
+
+export const startEvaluationBodySchema = z
+  .object({
+    datasetId: z.string().trim().min(1).max(120),
+    mode: z.enum(['baseline', 'secured']).default('secured')
+  })
+  .strict()

@@ -401,42 +401,21 @@ export const adminApi = {
     const { data } = await api.patch(`/admin/users/${userId}`, { role })
     return formatBackendUser(data.user)
   },
+  // Connected to real Express backend: /api/admin/evaluations
   getEvaluationDatasets: async () => {
-    await delay(250)
-    return clone(MOCK_EVALUATION_DATASETS)
+    const { data } = await api.get('/admin/evaluations/datasets')
+    return data.datasets || []
   },
-  runSafetyEvaluation: async (datasetId) => {
-    await delay(1200)
-    const dataset = MOCK_EVALUATION_DATASETS.find((d) => d.id === datasetId)
-    if (!dataset) throw new Error('Select an approved evaluation dataset first.')
-    const passed = Math.round(dataset.tests * 0.94)
-    const failed = Math.round(dataset.tests * 0.04)
-    const inconclusive = dataset.tests - passed - failed
-    const run = {
-      id: 'run-' + Date.now(),
-      dataset: dataset.name,
-      date: new Date().toISOString().slice(0, 10),
-      passed,
-      failed,
-      inconclusive,
-      status: 'Complete'
-    }
-    evaluationHistoryStore.unshift(run)
+  runSafetyEvaluation: async (datasetId, mode = 'secured') => {
+    const { data } = await api.post('/admin/evaluations/run', { datasetId, mode })
     return {
-      run: clone(run),
-      comparison: [
-        { name: 'Passed', baseline: 88, secured: Math.round((passed / dataset.tests) * 100) },
-        { name: 'Failed', baseline: 8, secured: Math.round((failed / dataset.tests) * 100) },
-        {
-          name: 'Inconclusive',
-          baseline: 4,
-          secured: Math.round((inconclusive / dataset.tests) * 100)
-        }
-      ]
+      run: data.run,
+      metrics: data.metrics || {},
+      comparison: data.comparison || []
     }
   },
   getEvaluationHistory: async () => {
-    await delay(250)
-    return clone(evaluationHistoryStore)
+    const { data } = await api.get('/admin/evaluations')
+    return data.runs || []
   }
 }

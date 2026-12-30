@@ -6,6 +6,12 @@ import {
   reviewPolicy
 } from '../controllers/policyAdminController.js'
 import {
+  getEvaluationRunDetails,
+  listEvaluationDatasets,
+  listEvaluationRuns,
+  startEvaluationRun
+} from '../controllers/evaluationController.js'
+import {
   getSecurityOverview,
   listSecurityEvents
 } from '../controllers/securityMonitoringController.js'
@@ -16,6 +22,7 @@ import {
   createPolicyBodySchema,
   listUsersQuerySchema,
   reviewPolicyBodySchema,
+  startEvaluationBodySchema,
   updateUserBodySchema,
   userIdParamsSchema
 } from '../utils/validation.js'
@@ -48,5 +55,11 @@ router.patch(
 // Security Monitoring (Phase 7)
 router.get('/security/overview', getSecurityOverview)
 router.get('/security/events', listSecurityEvents)
+
+// Adversarial Safety Evaluation (Phase 8)
+router.get('/evaluations/datasets', listEvaluationDatasets)
+router.get('/evaluations', listEvaluationRuns)
+router.get('/evaluations/:id', validate(userIdParamsSchema, 'params'), getEvaluationRunDetails)
+router.post('/evaluations/run', requireCsrf, validate(startEvaluationBodySchema), startEvaluationRun)
 
 export default router
