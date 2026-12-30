@@ -6,6 +6,7 @@ import {
   reviewPolicy
 } from '../controllers/policyAdminController.js'
 import {
+  downloadEvaluationReport,
   getEvaluationRunDetails,
   listEvaluationDatasets,
   listEvaluationRuns,
@@ -60,6 +61,7 @@ router.get('/security/events', listSecurityEvents)
 router.get('/evaluations/datasets', listEvaluationDatasets)
 router.get('/evaluations', listEvaluationRuns)
 router.get('/evaluations/:id', validate(userIdParamsSchema, 'params'), getEvaluationRunDetails)
+router.get('/evaluations/:id/report', validate(userIdParamsSchema, 'params'), downloadEvaluationReport)
 router.post('/evaluations/run', requireCsrf, validate(startEvaluationBodySchema), startEvaluationRun)
 
 export default router

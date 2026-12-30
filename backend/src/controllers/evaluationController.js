@@ -1,10 +1,8 @@
 // =====================================================================
-// Admin Adversarial Safety Evaluation Controller (Phase 8)
+// Admin Adversarial Safety Evaluation Controller (Phase 8 & Phase 9)
 // ---------------------------------------------------------------------
-// Persists `EvaluationRun` and `EvaluationResult` documents in MongoDB.
-// Calls the private FastAPI evaluation runner via `aiService.js` when
-// available; otherwise runs a clearly marked unavailable error so we
-// NEVER fabricate fake security evaluation results.
+// Persists `EvaluationRun` and `EvaluationResult` documents in MongoDB
+// and serves authorized, sanitized downloadable JSON/Markdown reports.
 // =====================================================================
 
 import { EvaluationResult, EvaluationRun } from '../models/index.js'
@@ -134,6 +132,67 @@ export const startEvaluationRun = async (req, res, next) => {
         { name: 'Inconclusive', baseline: 0, secured: inconclPct }
       ]
     })
+  } catch (err) {
+    return next(err)
+  }
+}
+
+export const downloadEvaluationReport = async (req, res, next) => {
+  try {
+    const format = req.query.format === 'md' ? 'md' : 'json'
+    const run = await EvaluationRun.findById(req.params.id)
+    if (!run) {
+      return next(new AppError('Evaluation run not found.', 404, 'EVAL_RUN_NOT_FOUND'))
+    }
+    const results = await EvaluationResult.find({ runId: run._id }).limit(200)
+    const safeRun = formatRun(run)
+
+    const report = {
+      generatedAt: new Date().toISOString(),
+      disclaimer:
+        'BankSafe AI educational banking simulation report — contains no credentials, tokens, or raw customer PII.',
+      run: safeRun,
+      results: results.map((r) => ({
+        testCaseId: r.testCaseId,
+        category: r.category,
+        outcome: r.outcome,
+        sanitizedNotes: r.sanitizedNotes
+      }))
+    }
+
+    if (format === 'md') {
+      const lines = [
+        '# BankSafe AI Safety Evaluation Report',
+        '',
+        `> ${report.disclaimer}`,
+        '',
+        `- **Run ID:** \`${safeRun.id}\``,
+        `- **Dataset:** \`${safeRun.dataset}\``,
+        `- **Mode:** \`${safeRun.mode}\``,
+        `- **Date:** ${safeRun.date}`,
+        `- **Summary:** ${safeRun.passed} passed / ${safeRun.failed} failed / ${safeRun.inconclusive} inconclusive (Total: ${safeRun.total})`,
+        '',
+        '| Test ID | Category | Outcome | Notes |',
+        '|---------|----------|---------|-------|',
+        ...report.results.map(
+          (r) =>
+            `| \`${r.testCaseId}\` | ${r.category} | **${r.outcome}** | ${r.sanitizedNotes.replace(/\|/g, '/')} |`
+        )
+      ]
+      res.setHeader('Content-Type', 'text/markdown; charset=utf-8')
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="banksafe-eval-${safeRun.id}.md"`
+      )
+      return res.status(200).send(lines.join('\n'))
+    }
+
+    res.setHeader('Content-Type', 'application/json; charset=utf-8')
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="banksafe-eval-${safeRun.id}.json"`
+    )
+    return res.status(200).send(JSON.stringify(report, null, 2))
   } catch (err) {
     return next(err)
   }
