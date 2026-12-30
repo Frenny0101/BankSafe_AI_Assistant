@@ -323,7 +323,7 @@ export const Transactions = () => {
             <Input
               id="toAccount"
               type="text"
-              placeholder="e.g. 9876543210 (shown masked)"
+              placeholder="e.g. BSF00010002 (seeded demo account)"
               value={transferForm.toAccount}
               onChange={(e) => setTransferForm({ ...transferForm, toAccount: e.target.value })}
               required

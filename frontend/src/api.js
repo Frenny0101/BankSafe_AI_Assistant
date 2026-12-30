@@ -236,6 +236,11 @@ export const bankingApi = {
       const { data: acctData } = await api.get('/banking/accounts')
       sourceId = acctData.accounts?.[0]?.id
     }
+    if (!sourceId) {
+      throw new Error(
+        'No active bank account is linked to this user yet. Please run "npm run seed" in backend/ and sign in with a seeded demo account (e.g. alice.demo@example.test).'
+      )
+    }
     const idempotencyKey =
       typeof crypto !== 'undefined' && crypto.randomUUID
         ? crypto.randomUUID()
