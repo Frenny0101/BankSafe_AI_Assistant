@@ -182,7 +182,7 @@ def test_rejects_replayed_service_token():
 
     first = client.post("/internal/chat", content=body, headers=headers)
     assert first.status_code == 200
-    assert first.json()["mode"] == "rag"
+    assert first.json()["mode"] == "agent"
 
     second = client.post("/internal/chat", content=body, headers=headers)
     assert second.status_code == 401

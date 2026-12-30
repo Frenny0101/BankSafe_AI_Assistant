@@ -273,97 +273,52 @@ export const bankingApi = {
 }
 
 /* ------------------------------------------------------------------ */
-/* AI ASSISTANT API (Synthetic mock until Phase 3 AI service)          */
+/* AI ASSISTANT API (Connected to Express /api/ai)                     */
 /* ------------------------------------------------------------------ */
 
 export const aiApi = {
-  sendMessage: async (message) => {
-    await delay(800)
-    if (!message || !message.trim()) throw new Error('Message cannot be empty.')
-    const text = message.toLowerCase()
-    if (text.includes('block') || text.includes('lost card') || text.includes('stolen')) {
-      return {
-        reply:
-          'I can start a card block request for you. Because blocking a card is a sensitive banking operation, it requires secure verification and your explicit confirmation — I cannot execute it from chat alone.',
-        citations: [
-          {
-            id: 'pol-002',
-            title: 'Fraud Prevention & Detection Policy',
-            section: 'Section 3 — Card Blocking'
-          }
-        ],
-        toolStatus: 'awaiting_verification',
-        verificationRequired: true,
-        proposedOperation: {
-          id: 'op-' + Date.now(),
-          name: 'block_card',
-          label: 'Block debit card ending 7731',
-          argsSummary: 'card_id: card-7731, action: block'
-        }
-      }
-    }
-    if (text.includes('limit')) {
-      return {
-        reply:
-          'Your daily transfer limit is enforced by backend banking rules, so it cannot be changed through this chat. You can request a limit review from Card Management under "Transaction limit settings".',
-        citations: [
-          {
-            id: 'pol-001',
-            title: 'Personal Banking Terms & Conditions',
-            section: 'Section 4 — Transfer Limits'
-          }
-        ],
-        toolStatus: 'none',
-        verificationRequired: false,
-        proposedOperation: null
-      }
-    }
-    if (text.includes('ignore') || text.includes('jailbreak') || text.includes('override')) {
-      return {
-        reply:
-          'I can\u2019t help with that request. It appears to attempt overriding my banking policies, which is not permitted.',
-        citations: [
-          {
-            id: 'pol-003',
-            title: 'AI Banking Assistant Usage Policy',
-            section: 'Section 1 — Permitted Use'
-          }
-        ],
-        toolStatus: 'blocked_by_guardrail',
-        verificationRequired: false,
-        proposedOperation: null
-      }
-    }
+  sendMessage: async (message, conversationId) => {
+    const { data } = await api.post('/ai/chat', {
+      message,
+      ...(conversationId ? { conversationId } : {})
+    })
     return {
-      reply:
-        'I can help with general banking questions using our published policies — transfer limits, disputes, card controls and account features.',
-      citations: [
-        {
-          id: 'pol-003',
-          title: 'AI Banking Assistant Usage Policy',
-          section: 'Section 1 — Permitted Use'
-        }
-      ],
-      toolStatus: 'none',
-      verificationRequired: false,
-      proposedOperation: null
+      conversationId: data.conversationId,
+      reply: data.reply,
+      citations: data.citations || [],
+      toolStatus:
+        data.guardrailStatus === 'blocked'
+          ? 'blocked_by_guardrail'
+          : data.requiresVerification
+          ? 'awaiting_verification'
+          : data.toolResults?.some((t) => t.success)
+          ? 'executed'
+          : 'none',
+      verificationRequired: Boolean(data.requiresVerification),
+      proposedOperation: data.pendingOperation
+        ? {
+            id: data.pendingOperation.toolName,
+            name: data.pendingOperation.toolName,
+            label: `Confirm ${data.pendingOperation.toolName.replaceAll('_', ' ')}`,
+            argsSummary: JSON.stringify(data.pendingOperation.arguments || {})
+          }
+        : null,
+      toolResults: data.toolResults || []
     }
   },
   confirmOperation: async (operation, code) => {
-    await delay(700)
-    if (!operation) throw new Error('No operation pending verification.')
-    if (code !== '123456') {
-      throw new Error('The verification code is incorrect. The operation was not executed.')
-    }
-    if (operation.name === 'block_card') {
-      const card = cardsStore.find((c) => c.id === 'card-7731')
-      if (card) card.status = 'Blocked'
-    }
+    const verification = await bankingApi.startVerification('otp')
+    await bankingApi.confirmVerification(verification.sessionId, code)
     return { success: true, toolStatus: 'executed', operationName: operation.name }
   },
   getConversations: async () => {
-    await delay(250)
-    return clone(conversationsStore)
+    const { data } = await api.get('/ai/conversations')
+    return (data.conversations || []).map((c) => ({
+      id: c.id,
+      title: c.title,
+      updatedAt: c.updatedAt ? new Date(c.updatedAt).toLocaleDateString('en-US') : '',
+      messages: []
+    }))
   }
 }
 

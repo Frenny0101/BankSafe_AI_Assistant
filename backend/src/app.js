@@ -14,6 +14,7 @@ import { errorHandler, notFoundHandler } from './middleware/errorMiddleware.js'
 import { generalLimiter } from './middleware/rateLimitMiddleware.js'
 import { preventNoSqlInjection } from './middleware/sanitizeMiddleware.js'
 import adminRoutes from './routes/adminRoutes.js'
+import aiRoutes from './routes/aiRoutes.js'
 import authRoutes from './routes/authRoutes.js'
 import bankingRoutes from './routes/bankingRoutes.js'
 import healthRoutes from './routes/healthRoutes.js'
@@ -61,6 +62,7 @@ export const createApp = () => {
   app.use('/api/admin', adminRoutes)
   app.use('/api/banking', bankingRoutes)
   app.use('/api/security', securityWorkflowRoutes)
+  app.use('/api/ai', aiRoutes)
 
   // 404 & centralized safe error handling
   app.use(notFoundHandler)

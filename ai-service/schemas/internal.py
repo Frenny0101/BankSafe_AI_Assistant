@@ -21,6 +21,7 @@ class InternalChatRequest(StrictModel):
     conversationId: str = Field(min_length=1, max_length=64)
     userMessage: str = Field(min_length=1, max_length=4000)
     history: List[ChatMessage] = Field(default_factory=list, max_length=20)
+    toolResults: List[dict] = Field(default_factory=list, max_length=5)
 
 
 class PolicyCitation(StrictModel):
@@ -43,8 +44,11 @@ class InternalChatResponse(StrictModel):
     proposedToolCalls: List[ProposedToolCall] = Field(default_factory=list)
     guardrailStatus: Literal["passed", "sanitized", "blocked"] = "passed"
     abstained: bool = False
+    requiresVerification: bool = False
+    requiresConfirmation: bool = False
+    pendingOperation: Optional[dict] = None
     contradictionWarnings: List[str] = Field(default_factory=list)
-    mode: Literal["rag", "placeholder"] = "rag"
+    mode: Literal["agent", "rag", "placeholder"] = "agent"
 
 
 class PolicyProcessRequest(StrictModel):

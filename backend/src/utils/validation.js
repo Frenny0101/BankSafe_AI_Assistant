@@ -188,3 +188,20 @@ export const reviewPolicyBodySchema = z
     decision: z.enum(['approve', 'pending', 'quarantine'])
   })
   .strict()
+
+/* -------------------- Phase 6 AI Chat & Tool Schemas -------------- */
+
+export const chatBodySchema = z
+  .object({
+    message: z.string().trim().min(1, 'Message is required.').max(4000),
+    conversationId: objectIdSchema.optional()
+  })
+  .strict()
+
+export const executeToolBodySchema = z
+  .object({
+    toolName: z.string().trim().min(1).max(80),
+    arguments: z.record(z.unknown()).optional(),
+    conversationId: objectIdSchema.optional()
+  })
+  .strict()

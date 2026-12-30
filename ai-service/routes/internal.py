@@ -15,12 +15,12 @@ from schemas.internal import (
     PolicyStatusUpdateRequest,
 )
 from security.service_auth import require_service_scope
+from services.agent_service import execute_agent_turn
 from services.placeholder_service import (
     build_health_response,
     handle_evaluation_placeholder,
 )
 from services.rag_service import (
-    answer_policy_question,
     ingest_policy,
     set_policy_approval,
 )
@@ -41,16 +41,24 @@ async def internal_chat(
     payload: InternalChatRequest,
     _auth: dict = Depends(require_service_scope("ai:chat")),
 ):
-    result = answer_policy_question(question=payload.userMessage)
+    result = execute_agent_turn(
+        conversation_id=payload.conversationId,
+        user_message=payload.userMessage,
+        history=[m.model_dump() for m in payload.history],
+        tool_results=payload.toolResults,
+    )
     return InternalChatResponse(
-        conversationId=payload.conversationId,
+        conversationId=result["conversationId"],
         reply=result["reply"],
         citations=[PolicyCitation(**c) for c in result["citations"]],
-        proposedToolCalls=[],
+        proposedToolCalls=result["proposedToolCalls"],
         guardrailStatus=result["guardrailStatus"],
         abstained=result["abstained"],
+        requiresVerification=result["requiresVerification"],
+        requiresConfirmation=result["requiresConfirmation"],
+        pendingOperation=result["pendingOperation"],
         contradictionWarnings=result["contradictionWarnings"],
-        mode="rag",
+        mode=result["mode"],
     )
 
 
