@@ -71,5 +71,5 @@ export const getAuthCookieOptions = () => ({
   secure: env.cookieSecure, // HTTPS-only in production
   sameSite: 'lax', // Helps mitigate cross-site request forgery
   path: '/',
-  maxAge: 15 * 60 * 1000 // Matches default 15m JWT expiration
+  maxAge: 5 * 60 * 60 * 1000 // Matches 5h JWT expiration
 })

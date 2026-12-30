@@ -48,5 +48,5 @@ export const getCsrfCookieOptions = () => ({
   secure: env.cookieSecure,
   sameSite: 'lax',
   path: '/',
-  maxAge: 15 * 60 * 1000
+  maxAge: 5 * 60 * 60 * 1000 // Matches 5h session cookie expiration
 })
