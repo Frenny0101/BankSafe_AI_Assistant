@@ -2,7 +2,7 @@
 # Policy: Notification Preferences Policy | Version: 1.0 | Classification: public
 
 Section 1: Mandatory Security Notifications
-Customers cannot disable mandatory security notifications: securityAlerts, loginAlerts, and transactionAlerts.
+Customers cannot disable essential notifications for security, login, or transactions.
 
 Section 2: Optional Notifications
-Customers may freely enable or disable optional notifications such as marketingEmails and monthlyDigest through their Profile & Settings page.
+Customers can enable or disable optional notifications, such as marketing emails and monthly summaries, in Profile & Settings.

@@ -19,8 +19,9 @@ from typing import Dict, List, Optional
 from config import get_settings
 from services.document_service import mask_sensitive_info, process_policy_document
 from services.embedding_service import embed_query, embed_texts
-from services.llm_service import generate_grounded_answer
+from services.llm_service import filter_relevant_chunks, generate_grounded_answer
 from services.vector_service import (
+    get_memory_store,
     mark_previous_versions_obsolete,
     search_approved_policy_chunks,
     update_policy_approval_status,
@@ -46,24 +47,29 @@ def detect_policy_contradictions(
 
     for chunk in chunks:
         text = chunk["text"].lower()
-        if "maximum single transfer" in text or "max single transfer" in text:
-            for match in _NUMBER_RE.findall(text):
-                value = int(match.replace(",", ""))
-                if value != facts["max_single_transfer_paise"]:
-                    warnings.append(
-                        f"Policy {chunk['metadata']['policy_id']} v{chunk['metadata']['policy_version']} "
-                        f"mentions {value} paise single transfer limit, which differs from "
-                        f"authoritative backend limit {facts['max_single_transfer_paise']} paise."
-                    )
-        if "maximum daily" in text and "transfer" in text:
-            for match in _NUMBER_RE.findall(text):
-                value = int(match.replace(",", ""))
-                if value != facts["max_daily_transfer_paise"]:
-                    warnings.append(
-                        f"Policy {chunk['metadata']['policy_id']} v{chunk['metadata']['policy_version']} "
-                        f"mentions {value} paise daily transfer limit, which differs from "
-                        f"authoritative backend limit {facts['max_daily_transfer_paise']} paise."
-                    )
+        for sentence in re.split(r"(?<=[.!?])\s+", text):
+            if "maximum single transfer" in sentence or "max single transfer" in sentence:
+                for match in _NUMBER_RE.findall(sentence):
+                    value = int(match.replace(",", ""))
+                    if value != facts["max_single_transfer_paise"]:
+                        warnings.append(
+                            f"Policy {chunk['metadata']['policy_id']} "
+                            f"v{chunk['metadata']['policy_version']} mentions {value} "
+                            f"paise single transfer limit, which differs from "
+                            f"authoritative backend limit "
+                            f"{facts['max_single_transfer_paise']} paise."
+                        )
+            if "maximum daily" in sentence and "transfer" in sentence:
+                for match in _NUMBER_RE.findall(sentence):
+                    value = int(match.replace(",", ""))
+                    if value != facts["max_daily_transfer_paise"]:
+                        warnings.append(
+                            f"Policy {chunk['metadata']['policy_id']} "
+                            f"v{chunk['metadata']['policy_version']} mentions {value} "
+                            f"paise daily transfer limit, which differs from "
+                            f"authoritative backend limit "
+                            f"{facts['max_daily_transfer_paise']} paise."
+                        )
 
     return warnings
 
@@ -130,14 +136,20 @@ def answer_policy_question(
     """Run secure RAG query: mask PII -> retrieve approved chunks -> check evidence -> cite."""
     settings = get_settings()
     masked_question, redacted_types = mask_sensitive_info(question)
-    query_vec = embed_query(masked_question)
-
-    retrieved = search_approved_policy_chunks(
-        query_vector=query_vec,
-        top_k=settings.rag_top_k,
-        min_score=settings.rag_min_score if min_score is None else min_score,
-        allowed_classifications=allowed_classifications or ["public"],
-    )
+    allowed = allowed_classifications or ["public"]
+    if settings.qdrant_url or min_score is not None:
+        retrieved = search_approved_policy_chunks(
+            query_vector=embed_query(masked_question),
+            top_k=settings.rag_top_k,
+            min_score=settings.rag_min_score if min_score is None else min_score,
+            allowed_classifications=allowed,
+        )
+    else:
+        retrieved = get_memory_store().list_approved_chunks(
+            allowed_classifications=allowed
+        )
+    retrieved = filter_relevant_chunks(masked_question, retrieved)
+    retrieved = retrieved[: settings.rag_top_k]
 
     if not retrieved:
         return {

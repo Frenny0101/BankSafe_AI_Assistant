@@ -121,8 +121,67 @@ def test_development_startup_loads_sample_policies_and_answers_from_relevant_con
     assert card_answer["abstained"] is False
     assert transfer_answer["abstained"] is False
     assert any("card" in c["policyId"].lower() for c in card_answer["citations"])
-    assert any("transfer" in c["policyId"].lower() for c in transfer_answer["citations"])
+    assert [c["policyId"] for c in transfer_answer["citations"]] == [
+        "02_transaction_limits"
+    ]
+    assert "maximum single transfer limit" in transfer_answer["reply"].lower()
     assert card_answer["reply"] != transfer_answer["reply"]
+    assert transfer_answer["contradictionWarnings"] == []
+    assert "policy review notice" not in transfer_answer["reply"].lower()
+
+
+@pytest.mark.parametrize(
+    ("question", "expected_policy", "expected_phrase"),
+    [
+        (
+            "What banking services can you help me with?",
+            "09_customer_support",
+            "transaction limits",
+        ),
+        (
+            "I am a new customer. Explain how I can open a savings account.",
+            "01_account_access",
+            "create account",
+        ),
+        (
+            "What is the difference between a debit card and a credit card?",
+            "03_card_management",
+            "credit card lets",
+        ),
+        (
+            "How do I block a lost card?",
+            "03_card_management",
+            "verify your identity",
+        ),
+        (
+            "How do I change notification settings?",
+            "05_notification_preferences",
+            "optional notifications",
+        ),
+    ],
+)
+def test_offline_answers_are_plain_english_and_use_relevant_policy(
+    question, expected_policy, expected_phrase
+):
+    load_sample_policies()
+    result = answer_policy_question(question=question)
+
+    assert result["abstained"] is False
+    assert [citation["policyId"] for citation in result["citations"]] == [
+        expected_policy
+    ]
+    assert expected_phrase in result["reply"].lower()
+    assert "#" not in result["reply"]
+    assert "section 1:" not in result["reply"].lower()
+
+
+def test_offline_answers_abstain_instead_of_using_irrelevant_policy_matches():
+    load_sample_policies()
+    result = answer_policy_question(question="What is the capital of Mars?")
+
+    assert result["abstained"] is True
+    assert result["citations"] == []
+    assert "capital of mars" not in result["reply"].lower()
 
 
 def test_mandatory_metadata_filters_exclude_pending_quarantined_and_unauthorized():

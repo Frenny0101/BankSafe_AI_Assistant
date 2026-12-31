@@ -9,3 +9,6 @@ Inactive, frozen, or closed accounts cannot initiate transfers, card limit chang
 
 Section 3: Role Separation
 Administrative functions require a separate administrator account created through trusted internal provisioning. Public registration always creates customer accounts.
+
+Section 4: Opening a Demo Savings Account
+New customers can open a BankSafe demo savings account by choosing Create Account and entering their name, email address, and a password. In local development, signup automatically creates a simulated savings account and debit card. This demo does not open a real savings account.

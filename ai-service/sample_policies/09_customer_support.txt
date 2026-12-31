@@ -9,3 +9,6 @@ When approved policy documents do not contain enough evidence to answer a questi
 
 Section 3: Authoritative Enforcement
 Retrieved policy documents are informational only. Actual banking authorization and limit enforcement are always decided by the deterministic backend policy engine.
+
+Section 4: Assistant Services
+The assistant can help with BankSafe banking services, including questions about account access, transaction limits, transfers, cards, statements, notifications, identity verification, and email changes. I can also help with banking services such as checking balances, reviewing transactions or card status, and requesting supported account services. Sensitive actions require independent verification and approval.

@@ -56,8 +56,8 @@ class Settings(BaseSettings):
     )
 
     # Retrieval tuning
-    rag_top_k: int = Field(default=4, ge=1, le=10, alias="RAG_TOP_K")
-    rag_min_score: float = Field(default=0.18, ge=0.0, le=1.0, alias="RAG_MIN_SCORE")
+    rag_top_k: int = Field(default=10, ge=1, le=10, alias="RAG_TOP_K")
+    rag_min_score: float = Field(default=0.05, ge=0.0, le=1.0, alias="RAG_MIN_SCORE")
 
     model_config = SettingsConfigDict(
         env_file=".env",

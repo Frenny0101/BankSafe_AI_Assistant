@@ -5,7 +5,10 @@ Section 1: Masked Card Display
 Only the last four digits of a card may be displayed in customer interfaces, API responses, or logs. Full card numbers and CVVs are never stored or returned.
 
 Section 2: Blocking a Card
-Customers may request card blocking for lost or compromised cards. Blocking a card is a sensitive operation and requires independent verification and explicit operation approval.
+Customers can ask us to block lost or compromised cards. To protect your account, you must verify your identity and confirm before the card is blocked.
 
 Section 3: Transaction Limit Settings
 Card transaction limits must be between 10,000 paise (100.00 INR) and 20,000,000 paise (200,000.00 INR). Limit changes require independent verification and approval.
+
+Section 4: Debit and Credit Cards
+A debit card spends money held in the linked bank account. A credit card lets the cardholder borrow money from the card issuer and repay it later. BankSafe AI simulates debit cards only; it does not offer credit cards.

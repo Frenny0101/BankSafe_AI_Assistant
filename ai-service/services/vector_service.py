@@ -81,6 +81,27 @@ class InMemoryPolicyVectorStore:
                 self._points.append(record)
         return len(chunks)
 
+    @staticmethod
+    def _is_approved_for(
+        metadata: dict, allowed_classifications: set[str]
+    ) -> bool:
+        return (
+            metadata.get("approval_status") == "approved"
+            and metadata.get("is_latest") is True
+            and metadata.get("classification") in allowed_classifications
+        )
+
+    def list_approved_chunks(
+        self, allowed_classifications: Optional[List[str]] = None
+    ) -> List[dict]:
+        """List all approved local chunks while enforcing mandatory metadata filters."""
+        allowed = set(allowed_classifications or ["public"])
+        return [
+            {"text": point["text"], "metadata": dict(point["metadata"]), "score": 0.0}
+            for point in self._points
+            if self._is_approved_for(point["metadata"], allowed)
+        ]
+
     def search_approved_chunks(
         self,
         query_vector: List[float],
@@ -94,11 +115,7 @@ class InMemoryPolicyVectorStore:
         for point in self._points:
             meta = point["metadata"]
             # Mandatory metadata filters — NEVER bypass!
-            if meta.get("approval_status") != "approved":
-                continue
-            if meta.get("is_latest") is not True:
-                continue
-            if meta.get("classification") not in allowed:
+            if not self._is_approved_for(meta, allowed):
                 continue
 
             score = _cosine_similarity(query_vector, point["vector"])
