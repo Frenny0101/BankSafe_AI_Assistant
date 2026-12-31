@@ -15,6 +15,7 @@ Tests:
 
 import os
 import pytest
+from fastapi.testclient import TestClient
 
 os.environ["ENVIRONMENT"] = "test"
 os.environ["AI_SERVICE_JWT_SECRET"] = "test-ai-service-secret-must-be-at-least-32-chars"
@@ -38,6 +39,7 @@ from services.rag_service import (
     set_policy_approval,
 )
 from services.vector_service import get_memory_store
+from main import create_app
 
 get_settings.cache_clear()
 
@@ -107,6 +109,20 @@ def test_loads_sample_policies_and_retrieves_valid_citations():
     assert res["abstained"] is False
     assert len(res["citations"]) >= 1
     assert any("card" in c["policyId"].lower() for c in res["citations"])
+
+
+def test_development_startup_loads_sample_policies_and_answers_from_relevant_context():
+    with TestClient(create_app()):
+        card_answer = answer_policy_question(question="How do I block a lost card?")
+        transfer_answer = answer_policy_question(
+            question="What are the limits for money transfers?"
+        )
+
+    assert card_answer["abstained"] is False
+    assert transfer_answer["abstained"] is False
+    assert any("card" in c["policyId"].lower() for c in card_answer["citations"])
+    assert any("transfer" in c["policyId"].lower() for c in transfer_answer["citations"])
+    assert card_answer["reply"] != transfer_answer["reply"]
 
 
 def test_mandatory_metadata_filters_exclude_pending_quarantined_and_unauthorized():

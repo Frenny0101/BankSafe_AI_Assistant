@@ -13,7 +13,7 @@
 
 import { MongoMemoryReplSet } from 'mongodb-memory-server'
 import request from 'supertest'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 process.env.NODE_ENV = 'test'
 process.env.JWT_SECRET = 'test-jwt-secret-key-must-be-at-least-32-chars-long'
@@ -38,6 +38,8 @@ const {
 } = await import('../src/models/index.js')
 const { AUTH_COOKIE_NAME } = await import('../src/services/tokenService.js')
 const { CSRF_COOKIE_NAME } = await import('../src/services/csrfService.js')
+const { aiService } = await import('../src/services/aiService.js')
+const { AppError } = await import('../src/utils/AppError.js')
 
 const extractCookies = (res) => {
   const raw = res.headers['set-cookie'] || []
@@ -92,6 +94,10 @@ describe('BankSafe AI Phase 6 — Tool Execution Gateway & Chat API', () => {
   afterAll(async () => {
     await disconnectDatabase()
     if (replSet) await replSet.stop()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
   })
 
   it('executes allowed read-only tool using trusted session identity', async () => {
@@ -210,6 +216,13 @@ describe('BankSafe AI Phase 6 — Tool Execution Gateway & Chat API', () => {
 
   it('persists sanitized conversation history in MongoDB on POST /api/ai/chat', async () => {
     const alice = await registerUser(app, 'Alice Chat', 'alice.chat@example.test')
+    vi.spyOn(aiService, 'sendChat').mockResolvedValue({
+      reply: 'I can help with approved banking policy questions.',
+      citations: [],
+      proposedToolCalls: [],
+      guardrailStatus: 'passed',
+      securityEvents: []
+    })
 
     const res = await request(app)
       .post('/api/ai/chat')
@@ -230,5 +243,26 @@ describe('BankSafe AI Phase 6 — Tool Execution Gateway & Chat API', () => {
     expect(saved.content).not.toContain('4111 1111 1111 1234')
     expect(saved.content).toContain('[REDACTED_EMAIL]')
     expect(saved.content).toContain('[REDACTED_CARD]')
+  })
+
+  it('reports AI service outages instead of returning a generic assistant reply', async () => {
+    const alice = await registerUser(app, 'Alice Offline', 'alice.offline@example.test')
+    vi.spyOn(aiService, 'sendChat').mockRejectedValue(
+      new AppError(
+        'AI service is currently unavailable or rejected the request.',
+        503,
+        'AI_SERVICE_ERROR'
+      )
+    )
+
+    const res = await request(app)
+      .post('/api/ai/chat')
+      .set('Cookie', alice.cookieHeader)
+      .set('X-CSRF-Token', alice.csrf)
+      .send({ message: 'How do I open a savings account?' })
+
+    expect(res.status).toBe(503)
+    expect(res.body.code).toBe('AI_SERVICE_ERROR')
+    expect(res.body.reply).toBeUndefined()
   })
 })

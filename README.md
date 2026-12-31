@@ -66,9 +66,13 @@ python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
 copy .env.example .env   # Set AI_SERVICE_JWT_SECRET (same as backend, separate from JWT_SECRET)
-pytest -v                # Runs 32 pytest tests
+pytest -v                # Runs 33 pytest tests
 uvicorn main:app --host 127.0.0.1 --port 8000 --reload
 ```
+Keep the AI service running alongside the Express backend for chat. In development and test
+environments, the service loads the fictional sample policies on startup and uses a local
+grounded fallback when no LLM provider is configured. If the service is unavailable, chat
+shows an error instead of presenting a generic message as an AI answer.
 
 ### 3. Frontend (`frontend/`)
 ```bash
@@ -99,7 +103,7 @@ Measured directly against `banksafe_adversarial_suite_v1` (61 synthetic test cas
 
 | Layer | Suite | Result |
 |-------|-------|--------|
-| **Python AI Service** | `pytest -v` (`test_internal_auth`, `test_rag_pipeline`, `test_banking_agent`, `test_security_guards`, `test_evaluation_engine`) | **32 passed (32)** |
+| **Python AI Service** | `pytest -v` (`test_internal_auth`, `test_rag_pipeline`, `test_banking_agent`, `test_security_guards`, `test_evaluation_engine`) | **33 passed (33)** |
 | **Express Backend** | `npm test` (`api.test.js`, `banking.test.js`, `ai_gateway.test.js`) | **23 passed (23)** |
 | **React Frontend** | `npm run build` | **Passed (0 errors)** |
 

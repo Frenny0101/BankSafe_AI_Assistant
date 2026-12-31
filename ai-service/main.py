@@ -5,12 +5,15 @@ Run locally (bound strictly to localhost):
     uvicorn main:app --host 127.0.0.1 --port 8000 --reload
 """
 
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from config import get_settings
 from routes.internal import router as internal_router
+from services.rag_service import load_sample_policies
 
 
 def create_app() -> FastAPI:
@@ -18,12 +21,19 @@ def create_app() -> FastAPI:
     settings = get_settings()
     is_prod = settings.environment.lower() == "production"
 
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        if not is_prod:
+            load_sample_policies()
+        yield
+
     app = FastAPI(
         title="BankSafe AI — Internal AI Service",
         version="0.4.0",
         docs_url=None if is_prod else "/docs",
         redoc_url=None,
         openapi_url=None if is_prod else "/openapi.json",
+        lifespan=lifespan,
     )
 
     @app.middleware("http")

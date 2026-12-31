@@ -108,7 +108,8 @@ export const AIAssistant = () => {
     setLoading(true)
 
     try {
-      const response = await aiApi.sendMessage(text)
+      const response = await aiApi.sendMessage(text, activeConvId)
+      setActiveConvId(response.conversationId)
       const assistantMsg = {
         id: 'a-' + Date.now(),
         role: 'assistant',

@@ -90,26 +90,12 @@ export const postChatMessage = async (req, res, next) => {
       content: sanitizedMessage
     })
 
-    let aiResponse
-    try {
-      aiResponse = await aiService.sendChat({
-        conversationId: conversation._id.toString(),
-        userMessage: sanitizedMessage,
-        history: [],
-        actingUserId: req.user._id.toString()
-      })
-    } catch {
-      aiResponse = {
-        reply:
-          'The private AI service is currently offline. Your banking portal remains available, and no banking operations were performed.',
-        citations: [],
-        proposedToolCalls: [],
-        guardrailStatus: 'passed',
-        requiresVerification: false,
-        requiresConfirmation: false,
-        pendingOperation: null
-      }
-    }
+    const aiResponse = await aiService.sendChat({
+      conversationId: conversation._id.toString(),
+      userMessage: sanitizedMessage,
+      history: [],
+      actingUserId: req.user._id.toString()
+    })
 
     // Persist any sanitized security events emitted by Python guardrails.
     for (const ev of aiResponse.securityEvents || []) {
