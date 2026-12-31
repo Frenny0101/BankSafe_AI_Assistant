@@ -56,7 +56,7 @@ cp .env.example .env
 npm run seed          # Fictional dev customers, accounts, cards & transactions
 npm run create-admin  # Create local admin (set ADMIN_NAME, ADMIN_EMAIL, ADMIN_PASSWORD)
 npm run dev           # http://localhost:5000
-npm test              # Runs 23 Vitest + Supertest tests (no Docker needed)
+npm test              # Runs 24 Vitest + Supertest tests (no Docker needed)
 ```
 
 ### 2. AI Service (`ai-service/`)
@@ -104,7 +104,7 @@ Measured directly against `banksafe_adversarial_suite_v1` (61 synthetic test cas
 | Layer | Suite | Result |
 |-------|-------|--------|
 | **Python AI Service** | `pytest -v` (`test_internal_auth`, `test_rag_pipeline`, `test_banking_agent`, `test_security_guards`, `test_evaluation_engine`) | **33 passed (33)** |
-| **Express Backend** | `npm test` (`api.test.js`, `banking.test.js`, `ai_gateway.test.js`) | **23 passed (23)** |
+| **Express Backend** | `npm test` (`api.test.js`, `banking.test.js`, `ai_gateway.test.js`) | **24 passed (24)** |
 | **React Frontend** | `npm run build` | **Passed (0 errors)** |
 
 ## Known Limitations
