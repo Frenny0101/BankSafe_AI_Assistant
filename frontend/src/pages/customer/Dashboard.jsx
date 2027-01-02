@@ -100,15 +100,35 @@ export const Dashboard = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-2xl font-bold text-navy-900">Dashboard</h2>
-          <p className="text-sm text-slate-500">Welcome back, {user?.name}</p>
+          <p className="mt-0.5 flex flex-wrap items-center gap-2 text-sm text-slate-500">
+            <span>Welcome back, {user?.name}</span>
+            {account?.type && (
+              <>
+                <span className="text-slate-300">&bull;</span>
+                <span>{account.type}</span>
+              </>
+            )}
+            {account?.status && (
+              <>
+                <span className="text-slate-300">&bull;</span>
+                <span className="inline-flex items-center gap-1.5 font-medium text-teal-700">
+                  <span className="h-1.5 w-1.5 rounded-full bg-teal-500" aria-hidden="true" />
+                  {account.status}
+                </span>
+              </>
+            )}
+          </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Badge variant="navy">{account?.type}</Badge>
-          <Badge variant="success">{account?.status}</Badge>
-        </div>
+        <Link
+          to="/transactions"
+          className="inline-flex items-center justify-center gap-2 rounded-lg bg-navy-700 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-navy-800"
+        >
+          <Send className="h-4 w-4" aria-hidden="true" />
+          Send Money
+        </Link>
       </div>
 
       {/* KPI cards */}
@@ -129,7 +149,7 @@ export const Dashboard = () => {
         />
         <StatCard
           label="Expenses This Period"
-          value={formatMoney(-expense, { signed: true })}
+          value={expense === 0 ? formatMoney(0) : formatMoney(-expense, { signed: true })}
           sub={`${transactions.filter((t) => t.type === 'debit').length} debit(s) posted`}
           icon={TrendingDown}
           accent="amber"

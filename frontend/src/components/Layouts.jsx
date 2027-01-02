@@ -192,13 +192,15 @@ export const CustomerLayout = () => {
                   </option>
                 ))}
               </select>
-              <span
-                title="Secured with HttpOnly JWT cookie and CSRF protection (educational banking simulator)"
-                className="hidden items-center gap-1.5 rounded-full bg-teal-50 px-3 py-1 text-xs font-medium text-teal-700 sm:inline-flex"
+              <NavLink
+                to="/profile"
+                className="hidden items-center gap-2 rounded-full border border-slate-200 bg-white py-1 pl-1 pr-3 text-xs font-medium text-navy-800 transition-colors hover:border-teal-300 hover:bg-teal-50/40 sm:inline-flex"
               >
-                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                Protected Session
-              </span>
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-navy-900 text-[11px] font-bold text-white">
+                  {user?.name?.charAt(0)?.toUpperCase() || 'U'}
+                </span>
+                <span>{user?.name?.split(' ')[0] || 'Account'}</span>
+              </NavLink>
             </div>
           </div>
         </header>
