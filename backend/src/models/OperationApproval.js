@@ -10,7 +10,7 @@ const operationApprovalSchema = new mongoose.Schema(
     },
     operation: {
       type: String,
-      enum: ['transfer_funds', 'block_card', 'update_card_limit', 'update_email'],
+      enum: ['transfer_funds', 'block_card', 'unblock_card', 'update_card_limit', 'update_email'],
       required: true
     },
     // SHA-256 hash binding approval to the exact normalized arguments.

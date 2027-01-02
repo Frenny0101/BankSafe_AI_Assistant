@@ -165,7 +165,13 @@ export const completeVerificationBodySchema = z
 
 export const createApprovalBodySchema = z
   .object({
-    operation: z.enum(['transfer_funds', 'block_card', 'update_card_limit', 'update_email']),
+    operation: z.enum([
+      'transfer_funds',
+      'block_card',
+      'unblock_card',
+      'update_card_limit',
+      'update_email'
+    ]),
     arguments: z.record(z.unknown()),
     verificationSessionId: objectIdSchema
   })
