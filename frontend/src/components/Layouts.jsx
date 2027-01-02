@@ -192,8 +192,12 @@ export const CustomerLayout = () => {
                   </option>
                 ))}
               </select>
-              <span className="hidden rounded-full bg-teal-50 px-3 py-1 text-xs font-medium text-teal-700 sm:inline-flex">
-                Synthetic Data Only
+              <span
+                title="Secured with HttpOnly JWT cookie and CSRF protection (educational banking simulator)"
+                className="hidden items-center gap-1.5 rounded-full bg-teal-50 px-3 py-1 text-xs font-medium text-teal-700 sm:inline-flex"
+              >
+                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                Protected Session
               </span>
             </div>
           </div>
