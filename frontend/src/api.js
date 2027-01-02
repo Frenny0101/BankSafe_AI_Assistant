@@ -321,8 +321,19 @@ export const aiApi = {
     return (data.conversations || []).map((c) => ({
       id: c.id,
       title: c.title,
-      updatedAt: c.updatedAt ? new Date(c.updatedAt).toLocaleDateString('en-US') : '',
+      updatedAt: c.updatedAt ? new Date(c.updatedAt).toLocaleDateString('en-IN') : '',
       messages: []
+    }))
+  },
+  getConversationMessages: async (conversationId) => {
+    const { data } = await api.get(`/ai/conversations/${conversationId}/messages`)
+    return (data.messages || []).map((m) => ({
+      id: m.id,
+      role: m.role,
+      content: m.content,
+      citations: m.citations || [],
+      toolStatus: m.blockedByGuardrail ? 'blocked_by_guardrail' : 'none',
+      createdAt: m.createdAt
     }))
   }
 }

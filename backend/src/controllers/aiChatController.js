@@ -140,6 +140,10 @@ export const postChatMessage = async (req, res, next) => {
       blockedByGuardrail: aiResponse.guardrailStatus === 'blocked'
     })
 
+    // Bump conversation updatedAt so the sidebar sorts most-recently-active chats first.
+    conversation.updatedAt = new Date()
+    await conversation.save()
+
     return res.status(200).json({
       success: true,
       conversationId: conversation._id.toString(),

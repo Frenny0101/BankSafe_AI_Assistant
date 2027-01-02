@@ -58,6 +58,7 @@ export const AIAssistant = () => {
   const [messages, setMessages] = useState([])
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
+  const [loadingHistory, setLoadingHistory] = useState(false)
   const [error, setError] = useState('')
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
@@ -68,24 +69,41 @@ export const AIAssistant = () => {
 
   const bottomRef = useRef(null)
 
+  const refreshConversations = async () => {
+    try {
+      const list = await aiApi.getConversations()
+      setConversations(list)
+      return list
+    } catch {
+      setError('Could not load conversation history.')
+      return []
+    }
+  }
+
   useEffect(() => {
-    aiApi
-      .getConversations()
-      .then(setConversations)
-      .catch(() => setError('Could not load conversation history.'))
+    refreshConversations()
   }, [])
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages, loading])
 
-  const selectConversation = (conv) => {
+  const selectConversation = async (conv) => {
     setActiveConvId(conv.id)
-    setMessages(conv.messages)
     setPendingOp(null)
     setVerificationCode('')
     setError('')
     setSidebarOpen(false)
+    setLoadingHistory(true)
+    try {
+      const fullMessages = await aiApi.getConversationMessages(conv.id)
+      setMessages(fullMessages)
+    } catch (err) {
+      setMessages([])
+      setError(err.message || 'Could not load messages for this conversation.')
+    } finally {
+      setLoadingHistory(false)
+    }
   }
 
   const startNewChat = () => {
@@ -119,6 +137,7 @@ export const AIAssistant = () => {
         verificationRequired: Boolean(response.verificationRequired)
       }
       setMessages((prev) => [...prev, assistantMsg])
+      refreshConversations()
 
       if (response.verificationRequired && response.proposedOperation) {
         setPendingOp(response.proposedOperation)
@@ -191,23 +210,29 @@ export const AIAssistant = () => {
         </Button>
       </div>
       <div className="flex-1 overflow-y-auto px-3 pb-3 scrollbar-thin">
-        <ul className="space-y-1.5">
-          {conversations.map((conv) => (
-            <li key={conv.id}>
-              <button
-                onClick={() => selectConversation(conv)}
-                className={`w-full rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${
-                  activeConvId === conv.id
-                    ? 'bg-navy-50 text-navy-900'
-                    : 'text-slate-600 hover:bg-slate-100'
-                }`}
-              >
-                <p className="truncate font-medium">{conv.title}</p>
-                <p className="text-xs text-slate-400">{conv.updatedAt}</p>
-              </button>
-            </li>
-          ))}
-        </ul>
+        {conversations.length === 0 ? (
+          <p className="px-2 py-6 text-center text-xs text-slate-400">
+            No conversations yet. Start a new chat!
+          </p>
+        ) : (
+          <ul className="space-y-1.5">
+            {conversations.map((conv) => (
+              <li key={conv.id}>
+                <button
+                  onClick={() => selectConversation(conv)}
+                  className={`w-full rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${
+                    activeConvId === conv.id
+                      ? 'bg-navy-50 text-navy-900 ring-1 ring-navy-200'
+                      : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  <p className="truncate font-medium">{conv.title}</p>
+                  <p className="text-xs text-slate-400">{conv.updatedAt}</p>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </div>
   )
@@ -257,7 +282,13 @@ export const AIAssistant = () => {
 
         {/* Messages */}
         <div className="flex-1 space-y-4 overflow-y-auto p-4 scrollbar-thin">
-          {messages.length === 0 && !loading && (
+          {loadingHistory && (
+            <div className="flex items-center justify-center py-16">
+              <Spinner className="h-8 w-8" />
+            </div>
+          )}
+
+          {!loadingHistory && messages.length === 0 && !loading && (
             <div className="mx-auto max-w-2xl py-6 text-center">
               <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-navy-50 text-navy-700">
                 <ShieldCheck className="h-6 w-6" aria-hidden="true" />
@@ -281,7 +312,7 @@ export const AIAssistant = () => {
             </div>
           )}
 
-          {messages.map((msg) => {
+          {!loadingHistory && messages.map((msg) => {
             const statusMeta = toolStatusBadge(msg.toolStatus)
             const StatusIcon = statusMeta?.icon
             return (
@@ -298,6 +329,21 @@ export const AIAssistant = () => {
                 >
                   {/* Plain-text rendering only — never execute model-generated HTML */}
                   <p className="whitespace-pre-wrap">{msg.content}</p>
+
+                  {msg.createdAt && (
+                    <p
+                      className={`text-[10px] ${
+                        msg.role === 'user' ? 'text-navy-200' : 'text-slate-400'
+                      }`}
+                    >
+                      {new Date(msg.createdAt).toLocaleString('en-IN', {
+                        day: '2-digit',
+                        month: 'short',
+                        hour: '2-digit',
+                        minute: '2-digit'
+                      })}
+                    </p>
+                  )}
 
                   {statusMeta && (
                     <div className="pt-1">
