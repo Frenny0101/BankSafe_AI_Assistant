@@ -28,7 +28,7 @@ const envSchema = z.object({
   AI_SERVICE_JWT_SECRET: z.string().min(32).optional(),
   AI_SERVICE_JWT_ISSUER: z.string().min(1).default('banksafe-ai-backend'),
   AI_SERVICE_JWT_AUDIENCE: z.string().min(1).default('banksafe-ai-service'),
-  AI_SERVICE_TIMEOUT_MS: z.coerce.number().int().min(500).max(30000).default(5000)
+  AI_SERVICE_TIMEOUT_MS: z.coerce.number().int().min(500).max(60000).default(20000)
 })
 
 export const getEnv = () => {

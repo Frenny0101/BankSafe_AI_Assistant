@@ -38,7 +38,7 @@ class Settings(BaseSettings):
     llm_provider: str = Field(default="gemini", alias="LLM_PROVIDER")
     gemini_api_key: str = Field(default="", alias="GEMINI_API_KEY")
     gemini_chat_model: str = Field(
-        default="gemini-2.0-flash", alias="GEMINI_CHAT_MODEL"
+        default="gemini-3.8-flash", alias="GEMINI_CHAT_MODEL"
     )
     gemini_embedding_model: str = Field(
         default="models/text-embedding-004", alias="GEMINI_EMBEDDING_MODEL"
