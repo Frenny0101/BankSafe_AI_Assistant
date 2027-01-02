@@ -27,6 +27,7 @@ const securityEventSchema = new mongoose.Schema(
         'transfer_completed',
         'transfer_denied',
         'card_blocked',
+        'card_unblocked',
         'card_limit_updated',
         'preference_updated',
         'email_change_requested'

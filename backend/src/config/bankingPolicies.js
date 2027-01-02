@@ -24,6 +24,7 @@ export const BANKING_POLICIES = Object.freeze({
     minTransactionLimitInPaise: 10_000, // ₹100.00
     maxTransactionLimitInPaise: 20_000_000, // ₹2,00,000.00
     requireVerificationForBlock: true,
+    requireVerificationForUnblock: true,
     requireVerificationForLimitChange: true
   }),
 
@@ -50,6 +51,7 @@ export const BANKING_POLICIES = Object.freeze({
   sensitiveOperations: Object.freeze([
     'transfer_funds',
     'block_card',
+    'unblock_card',
     'update_card_limit',
     'update_email'
   ])

@@ -53,6 +53,22 @@ export const Cards = () => {
     })
   }
 
+  const handleUnblock = (cardId) => {
+    setApprovalReq({
+      operation: 'unblock_card',
+      args: { cardId },
+      title: 'Approve Card Unblock',
+      description: 'Verify with OTP to issue a single-use approval to unblock this card.',
+      execute: async (approvalId) => {
+        const result = await bankingApi.unblockCard(cardId, approvalId)
+        setMessage(`Card ending in ${result.cardId.slice(-4)} is now active again.`)
+        setCards((prev) =>
+          prev.map((c) => (c.id === cardId ? { ...c, status: result.status } : c))
+        )
+      }
+    })
+  }
+
   const handleLimitSave = (cardId) => {
     const parsedLimit = Number(limitForm.dailyLimit)
     if (!Number.isFinite(parsedLimit) || parsedLimit <= 0) {
@@ -162,13 +178,22 @@ export const Cards = () => {
                 >
                   Set Limit
                 </Button>
-                <Button
-                  variant="danger"
-                  onClick={() => setBlockModal(card.id)}
-                  disabled={card.status !== 'Active'}
-                >
-                  Block Card
-                </Button>
+                {card.status === 'Blocked' ? (
+                  <Button
+                    variant="success"
+                    onClick={() => handleUnblock(card.id)}
+                  >
+                    Unblock Card
+                  </Button>
+                ) : (
+                  <Button
+                    variant="danger"
+                    onClick={() => setBlockModal(card.id)}
+                    disabled={card.status !== 'Active'}
+                  >
+                    Block Card
+                  </Button>
+                )}
               </div>
             </Card>
           ))}

@@ -10,6 +10,7 @@ import {
   listMyCards,
   patchMyPreferences,
   postEmailChangeRequest,
+  unblockMyCard,
   updateMyCardLimit
 } from '../controllers/bankingController.js'
 import { requireAuth } from '../middleware/authMiddleware.js'
@@ -51,6 +52,13 @@ router.post(
   validate(cardIdParamsSchema, 'params'),
   validate(blockCardBodySchema),
   blockMyCard
+)
+router.post(
+  '/cards/:id/unblock',
+  requireCsrf,
+  validate(cardIdParamsSchema, 'params'),
+  validate(blockCardBodySchema),
+  unblockMyCard
 )
 router.patch(
   '/cards/:id/limit',

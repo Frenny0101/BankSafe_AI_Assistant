@@ -11,6 +11,7 @@ import {
   getOwnedCards,
   requestCardBlock,
   requestCardLimitChange,
+  requestCardUnblock,
   requestEmailChange,
   updateCustomerPreferences
 } from '../services/bankingService.js'
@@ -72,6 +73,19 @@ export const listMyCards = async (req, res, next) => {
 export const blockMyCard = async (req, res, next) => {
   try {
     const card = await requestCardBlock({
+      userId: req.user._id,
+      cardId: req.params.id,
+      approvalId: req.body.approvalId
+    })
+    return res.status(200).json({ success: true, card })
+  } catch (err) {
+    return next(err)
+  }
+}
+
+export const unblockMyCard = async (req, res, next) => {
+  try {
+    const card = await requestCardUnblock({
       userId: req.user._id,
       cardId: req.params.id,
       approvalId: req.body.approvalId

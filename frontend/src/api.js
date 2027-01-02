@@ -262,7 +262,23 @@ export const bankingApi = {
     const { data } = await api.post(`/banking/cards/${cardId}/block`, {
       ...(approvalId ? { approvalId } : {})
     })
-    return { success: true, cardId, status: data.card.cardStatus }
+    const status = data.card.cardStatus
+    return {
+      success: true,
+      cardId,
+      status: status ? status.charAt(0).toUpperCase() + status.slice(1) : 'Blocked'
+    }
+  },
+  unblockCard: async (cardId, approvalId) => {
+    const { data } = await api.post(`/banking/cards/${cardId}/unblock`, {
+      ...(approvalId ? { approvalId } : {})
+    })
+    const status = data.card.cardStatus
+    return {
+      success: true,
+      cardId,
+      status: status ? status.charAt(0).toUpperCase() + status.slice(1) : 'Active'
+    }
   },
   setCardLimit: async (cardId, dailyLimit, approvalId) => {
     const { data } = await api.patch(`/banking/cards/${cardId}/limit`, {

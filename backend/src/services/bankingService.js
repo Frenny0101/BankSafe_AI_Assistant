@@ -169,6 +169,50 @@ export const requestCardBlock = async ({ userId, cardId, approvalId }) => {
   return toSafeCard(card)
 }
 
+export const requestCardUnblock = async ({ userId, cardId, approvalId }) => {
+  const card = await Card.findById(cardId)
+  if (!card) {
+    throw new AppError('Card not found.', 404, 'CARD_NOT_FOUND')
+  }
+  if (card.userId.toString() !== userId.toString()) {
+    throw new AppError('Forbidden: you do not own this card.', 403, 'CARD_OWNERSHIP_DENIED')
+  }
+
+  const account = await Account.findById(card.accountId)
+  assertAccountOwnership(account, userId)
+  assertAccountActive(account)
+
+  if (card.cardStatus === 'active') {
+    throw new AppError('Card is already active.', 400, 'CARD_ALREADY_ACTIVE')
+  }
+
+  if (card.cardStatus === 'expired') {
+    throw new AppError('Expired cards cannot be unblocked.', 400, 'CARD_EXPIRED')
+  }
+
+  if (requiresVerificationForOperation('unblock_card')) {
+    await consumeBoundApproval({
+      approvalId,
+      userId,
+      operation: 'unblock_card',
+      args: { cardId: card._id.toString() }
+    })
+  }
+
+  card.cardStatus = 'active'
+  await card.save()
+
+  await recordAuditEvent({
+    userId,
+    category: 'card_unblocked',
+    severity: 'medium',
+    actionTaken: 'logged',
+    sanitizedDetails: `Card ending ${card.lastFourDigits} unblocked after bound approval.`
+  })
+
+  return toSafeCard(card)
+}
+
 export const requestCardLimitChange = async ({
   userId,
   cardId,

@@ -128,6 +128,9 @@ export const requiresVerificationForOperation = (operation, args = {}) => {
   if (operation === 'block_card') {
     return BANKING_POLICIES.cards.requireVerificationForBlock
   }
+  if (operation === 'unblock_card') {
+    return BANKING_POLICIES.cards.requireVerificationForUnblock
+  }
   if (operation === 'update_card_limit') {
     return BANKING_POLICIES.cards.requireVerificationForLimitChange
   }
