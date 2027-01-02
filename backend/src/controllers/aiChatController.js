@@ -66,6 +66,26 @@ export const getConversationMessages = async (req, res, next) => {
   }
 }
 
+export const deleteConversation = async (req, res, next) => {
+  try {
+    const conversation = await Conversation.findById(req.params.id)
+    if (!conversation || conversation.userId.toString() !== req.user._id.toString()) {
+      return next(new AppError('Conversation not found.', 404, 'CONVERSATION_NOT_FOUND'))
+    }
+
+    await Message.deleteMany({ conversationId: conversation._id })
+    await Conversation.deleteOne({ _id: conversation._id })
+
+    return res.status(200).json({
+      success: true,
+      deletedId: req.params.id,
+      message: 'Conversation deleted.'
+    })
+  } catch (err) {
+    return next(err)
+  }
+}
+
 export const postChatMessage = async (req, res, next) => {
   try {
     const { message, conversationId } = req.body

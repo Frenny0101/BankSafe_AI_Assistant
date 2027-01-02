@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import {
+  deleteConversation,
   getConversationMessages,
   listConversations,
   postChatMessage,
@@ -23,6 +24,12 @@ router.get(
   '/conversations/:id/messages',
   validate(accountIdParamsSchema, 'params'),
   getConversationMessages
+)
+router.delete(
+  '/conversations/:id',
+  requireCsrf,
+  validate(accountIdParamsSchema, 'params'),
+  deleteConversation
 )
 router.post('/chat', requireCsrf, validate(chatBodySchema), postChatMessage)
 router.post('/tools/execute', requireCsrf, validate(executeToolBodySchema), postExecuteTool)

@@ -335,6 +335,10 @@ export const aiApi = {
       toolStatus: m.blockedByGuardrail ? 'blocked_by_guardrail' : 'none',
       createdAt: m.createdAt
     }))
+  },
+  deleteConversation: async (conversationId) => {
+    const { data } = await api.delete(`/ai/conversations/${conversationId}`)
+    return data
   }
 }
 

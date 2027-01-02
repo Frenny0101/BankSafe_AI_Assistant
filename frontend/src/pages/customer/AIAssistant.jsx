@@ -17,7 +17,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { aiApi } from '../../api'
 import { MOCK_SUGGESTED_QUESTIONS } from '../../mockData'
-import { Alert, Badge, Button, Input, Spinner } from '../../components/ui'
+import { Alert, Badge, Button, Input, Modal, Spinner } from '../../components/ui'
 import {
   AlertCircle,
   BookOpen,
@@ -28,6 +28,7 @@ import {
   Shield,
   ShieldAlert,
   ShieldCheck,
+  Trash2,
   X
 } from 'lucide-react'
 
@@ -59,6 +60,8 @@ export const AIAssistant = () => {
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
   const [loadingHistory, setLoadingHistory] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState(null) // conversation object to confirm delete
+  const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState('')
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
@@ -113,6 +116,25 @@ export const AIAssistant = () => {
     setVerificationCode('')
     setError('')
     setSidebarOpen(false)
+  }
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return
+    setDeleting(true)
+    setError('')
+    try {
+      await aiApi.deleteConversation(deleteTarget.id)
+      setConversations((prev) => prev.filter((c) => c.id !== deleteTarget.id))
+      if (activeConvId === deleteTarget.id) {
+        startNewChat()
+      }
+      setDeleteTarget(null)
+    } catch (err) {
+      setError(err.message || 'Could not delete conversation.')
+      setDeleteTarget(null)
+    } finally {
+      setDeleting(false)
+    }
   }
 
   const handleSend = async (overrideText) => {
@@ -217,10 +239,10 @@ export const AIAssistant = () => {
         ) : (
           <ul className="space-y-1.5">
             {conversations.map((conv) => (
-              <li key={conv.id}>
+              <li key={conv.id} className="group relative">
                 <button
                   onClick={() => selectConversation(conv)}
-                  className={`w-full rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${
+                  className={`w-full rounded-lg py-2.5 pl-3 pr-9 text-left text-sm transition-colors ${
                     activeConvId === conv.id
                       ? 'bg-navy-50 text-navy-900 ring-1 ring-navy-200'
                       : 'text-slate-600 hover:bg-slate-100'
@@ -228,6 +250,18 @@ export const AIAssistant = () => {
                 >
                   <p className="truncate font-medium">{conv.title}</p>
                   <p className="text-xs text-slate-400">{conv.updatedAt}</p>
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setDeleteTarget(conv)
+                  }}
+                  title="Delete conversation"
+                  aria-label={`Delete conversation: ${conv.title}`}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-slate-400 opacity-70 transition-colors hover:bg-red-50 hover:text-red-600 group-hover:opacity-100"
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               </li>
             ))}
@@ -473,6 +507,47 @@ export const AIAssistant = () => {
           </p>
         </div>
       </div>
+
+      {/* Delete conversation confirmation modal */}
+      <Modal
+        open={!!deleteTarget}
+        onClose={() => !deleting && setDeleteTarget(null)}
+        title="Delete Conversation?"
+        maxWidth="max-w-md"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-slate-600">
+            Permanently delete{' '}
+            <strong className="text-navy-900">{deleteTarget?.title}</strong> and all of its
+            messages? This cannot be undone.
+          </p>
+          <div className="flex justify-end gap-3">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setDeleteTarget(null)}
+              disabled={deleting}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              onClick={handleConfirmDelete}
+              disabled={deleting}
+            >
+              {deleting ? (
+                <>
+                  <Spinner className="h-4 w-4 border-white" />
+                  Deleting...
+                </>
+              ) : (
+                'Delete'
+              )}
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   )
 }
